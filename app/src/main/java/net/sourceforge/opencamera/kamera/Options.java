@@ -21,7 +21,7 @@ import java.util.Locale;
  *  her telefonda yalnızca o telefonun desteklediği seçenekler çıkar.
  */
 final class Options {
-    enum Kind { FLASH, TIMER, RATIO, MEGAPIXEL, VIDEO_RES, EV, ISO, SHUTTER, WB, FOCUS }
+    enum Kind { FLASH, TIMER, RATIO, MEGAPIXEL, VIDEO_RES, FPS, EV, ISO, SHUTTER, WB, FOCUS }
 
     /** Bir ayarın seçenekleri: görünen ad, saklanan değer ve seçili olan. */
     static final class Group {
@@ -240,6 +240,23 @@ final class Options {
         return g;
     }
 
+    /** Yüksek çözünürlük düğmesi (iPhone "48MP", Xiaomi "50MP" gibi): null = telefon sunmuyor. */
+    String highResLabel() {
+        CameraController.Size[] lv = levels(currentRatio());
+        if( lv == null || lv[1] == null )
+            return null;
+        return Math.round(area(lv[0]) / 1e6) + "MP";
+    }
+
+    boolean highResOn() {
+        CameraController.Size[] lv = levels(currentRatio());
+        return lv != null && sameSize(preview().getCurrentPictureSize(), lv[0]);
+    }
+
+    void toggleHighRes() {
+        applyMegapixel(highResOn() ? "std" : "max");
+    }
+
     private static boolean sameSize(CameraController.Size a, CameraController.Size b) {
         return a != null && b != null && a.width == b.width && a.height == b.height;
     }
@@ -320,6 +337,30 @@ final class Options {
         return g.size() >= 2 ? g : null;
     }
 
+    String currentFps() {
+        String v = main.getApplicationInterface().getVideoFPSPref();
+        return "default".equals(v) ? "30" : v;
+    }
+
+    /** Kare hızı: 30 her zaman, 60 sadece telefon destekliyorsa (ağır çekim hızları değil). */
+    Group fps() {
+        Preview p = preview();
+        if( !p.usingCamera2API() )
+            return null;
+        Group g = new Group(Kind.FPS);
+        g.add("30", "default");
+        if( p.getVideoQualityHander().videoSupportsFrameRate(60) && !p.fpsIsHighSpeed("60") )
+            g.add("60", "60");
+        g.selected = g.labels.indexOf(currentFps());
+        return g.size() >= 2 ? g : null;
+    }
+
+    void applyFps(String value) {
+        prefs().edit().putString(PreferenceKeys.getVideoFPSPreferenceKey(preview().getCameraId(),
+                main.getApplicationInterface().getCameraIdSPhysicalPref()), value).apply();
+        main.updateForSettings(true, "");
+    }
+
     void applyVideoRes(String quality) {
         MyApplicationInterface ai = main.getApplicationInterface();
         prefs().edit().putString(PreferenceKeys.getVideoQualityPreferenceKey(preview().getCameraId(),
@@ -387,6 +428,32 @@ final class Options {
         int v = Integer.parseInt(value);
         if( cc != null && cc.setExposureCompensation(v) )
             main.getApplicationInterface().setExposureCompensationPref(v);
+    }
+
+    /** Dokun-odakla güneşi için: EV'yi doğrudan (adım cinsinden) ayarla. */
+    void setEvSteps(int idx) {
+        Preview p = preview();
+        idx = Math.max(p.getMinimumExposure(), Math.min(p.getMaximumExposure(), idx));
+        applyEv(String.valueOf(idx));
+    }
+
+    // ---- menü: HDR yanında ızgara ve deklanşör sesi ----
+
+    boolean gridOn() {
+        return !"preference_grid_none".equals(prefs().getString(PreferenceKeys.ShowGridPreferenceKey, "preference_grid_none"));
+    }
+
+    void toggleGrid() {
+        prefs().edit().putString(PreferenceKeys.ShowGridPreferenceKey, gridOn() ? "preference_grid_none" : "preference_grid_3x3").apply();
+        main.getApplicationInterface().getDrawPreview().updateSettings();
+    }
+
+    boolean soundOn() {
+        return main.getApplicationInterface().getShutterSoundPref();
+    }
+
+    void toggleSound() {
+        prefs().edit().putBoolean(PreferenceKeys.ShutterSoundPreferenceKey, !soundOn()).apply();
     }
 
     boolean supportsManualExposure() {
@@ -644,6 +711,7 @@ final class Options {
             case RATIO: return ratio();
             case MEGAPIXEL: return megapixel();
             case VIDEO_RES: return videoRes();
+            case FPS: return fps();
             case EV: return ev();
             case ISO: return iso();
             case SHUTTER: return shutter();
@@ -660,6 +728,7 @@ final class Options {
             case RATIO: applyRatio(value); break;
             case MEGAPIXEL: applyMegapixel(value); break;
             case VIDEO_RES: applyVideoRes(value); break;
+            case FPS: applyFps(value); break;
             case EV: applyEv(value); break;
             case ISO: applyIso(value); break;
             case SHUTTER: applyShutter(value); break;
@@ -674,7 +743,7 @@ final class Options {
             case FLASH: return flashLabel(preview().getCurrentFlashValue());
             case TIMER: return secondsLabel(timerValue());
             case RATIO: return currentRatio();
-            case VIDEO_RES: return currentVideoRes();
+            case VIDEO_RES: return currentVideoRes() + " \u00b7 " + currentFps();
             case EV: return isoAuto() ? evLabel() : "—";
             case ISO: return isoLabel();
             case SHUTTER: return shutterLabel();

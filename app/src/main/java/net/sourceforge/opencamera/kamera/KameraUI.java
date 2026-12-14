@@ -78,8 +78,10 @@ public class KameraUI {
     private LinearLayout zoomRow;
     private ImageButton flash;
     private TextView timer;
-    private TextView hdr;
-    private ImageButton settings;
+    private TextView mp;
+    private ImageButton menu;
+    private View evHandle;
+    private TextView evHandleText;
     private ImageButton flip;
     private TextView ratio;
     private TextView recTime;
@@ -105,6 +107,7 @@ public class KameraUI {
     private boolean quickOpen;         // yukarı kaydırınca gelen hızlı ayar satırı
     private Options.Kind quickKind;    // hızlı ayar satırında açık ayar
     private Options.Kind proKind;      // Pro satırında açık ayar
+    private boolean menuOpen;          // sağ üstteki menü (HDR, ızgara, ses, ayarlar)
     private List<String> rowKeys = new ArrayList<>();
     private List<Modes.Mode> shownModes = new ArrayList<>();
     private Modes.Mode shownMode;
@@ -168,8 +171,8 @@ public class KameraUI {
         zoomRow = root.findViewById(R.id.k_zoom_row);
         flash = root.findViewById(R.id.k_flash);
         timer = root.findViewById(R.id.k_timer);
-        hdr = root.findViewById(R.id.k_hdr);
-        settings = root.findViewById(R.id.k_settings);
+        mp = root.findViewById(R.id.k_mp);
+        menu = root.findViewById(R.id.k_menu);
         flip = root.findViewById(R.id.k_flip);
         ratio = root.findViewById(R.id.k_ratio);
         thumb = root.findViewById(R.id.k_thumb);
@@ -180,6 +183,7 @@ public class KameraUI {
         modeBar = root.findViewById(R.id.k_mode_bar);
         modesRow = root.findViewById(R.id.k_modes);
         bottomBasePadding = bottom.getPaddingBottom();
+        createEvHandle();
 
         thumb.setClipToOutline(true);
 
@@ -191,20 +195,12 @@ public class KameraUI {
         flash.setOnClickListener(v -> toggleTop(Options.Kind.FLASH));
         timer.setOnClickListener(v -> toggleTop(Options.Kind.TIMER));
         ratio.setOnClickListener(v -> toggleTop(main.getPreview().isVideo() ? Options.Kind.VIDEO_RES : Options.Kind.RATIO));
-        hdr.setOnClickListener(v -> {
+        mp.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             closeAll();
-            try {
-                modes.setHdr(!modes.hdrOn());
-            }
-            catch(RuntimeException e) {
-                MyDebug.logStackTrace(TAG, "hdr failed", e);
-            }
+            toggleHighRes();
         });
-        settings.setOnClickListener(v -> {
-            closeAll();
-            main.clickedSettings(null);
-        });
+        menu.setOnClickListener(v -> toggleMenu());
         flip.setOnClickListener(v -> {
             closeAll();
             main.clickedSwitchCamera(null);
@@ -302,6 +298,8 @@ public class KameraUI {
 
         if( recording && anythingOpen() )
             closeAll();
+        if( recording && evHandle.getVisibility() == View.VISIBLE )
+            evHandle.setVisibility(View.GONE);
 
         // kayıt sırasında sadece kayıt süresi ve deklanşör kalır
         int normal = recording ? View.INVISIBLE : View.VISIBLE;
@@ -325,7 +323,7 @@ public class KameraUI {
         }
         if( !recording ) {
             refreshFlash();
-            refreshHdr(mode);
+            refreshMp(mode);
         }
         refreshRatio(preview, video, mode, recording);
         refreshBottomRow(mode);
@@ -393,11 +391,37 @@ public class KameraUI {
         timer.setPaddingRelative(on ? dp(8) : 0, 0, on ? dp(8) : 0, 0);
     }
 
-    private void refreshHdr(Modes.Mode mode) {
-        boolean show = mode == Modes.Mode.PHOTO && modes.hdrAvailable();
-        hdr.setVisibility(show ? View.VISIBLE : View.GONE);
-        if( show )
-            hdr.setTextColor(modes.hdrOn() ? colorAccent : colorInk2);
+    /** Yüksek çözünürlük düğmesi: sadece telefon sunuyorsa; açıkken sarı. */
+    private void refreshMp(Modes.Mode mode) {
+        String label = null;
+        if( mode == Modes.Mode.PHOTO || mode == Modes.Mode.PRO )
+            label = options.highResLabel();
+        mp.setVisibility(label != null ? View.VISIBLE : View.GONE);
+        if( label == null )
+            return;
+        if( !label.contentEquals(mp.getText()) )
+            mp.setText(label);
+        mp.setTextColor(options.highResOn() ? colorAccent : colorInk2);
+    }
+
+    private void toggleHighRes() {
+        if( main.getPreview().getCameraController() == null || main.getPreview().isTakingPhotoOrOnTimer() )
+            return;
+        try {
+            options.toggleHighRes();
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "high res failed", e);
+        }
+    }
+
+    private void toggleHdr() {
+        try {
+            modes.setHdr(!modes.hdrOn());
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "hdr failed", e);
+        }
     }
 
     private void refreshRatio(Preview preview, boolean video, Modes.Mode mode, boolean recording) {
@@ -420,11 +444,12 @@ public class KameraUI {
     // ---- seçenek şeritleri ----
 
     private boolean anythingOpen() {
-        return topKind != null || quickOpen || proKind != null;
+        return topKind != null || quickOpen || proKind != null || menuOpen;
     }
 
     private void closeAll() {
         topKind = null;
+        menuOpen = false;
         quickOpen = false;
         quickKind = null;
         proKind = null;
@@ -468,10 +493,10 @@ public class KameraUI {
         Options.Group g = options.group(kind);
         if( g != null )
             list.add(g);
-        if( kind == Options.Kind.RATIO ) {
-            Options.Group mp = options.megapixel();
-            if( mp != null )
-                list.add(mp);
+        if( kind == Options.Kind.VIDEO_RES ) {
+            Options.Group fps = options.fps();
+            if( fps != null )
+                list.add(fps);
         }
         return list;
     }
@@ -608,6 +633,7 @@ public class KameraUI {
     // ---- alt satır: hızlı ayarlar (yukarı kaydırınca) ya da Pro kontrolleri ----
 
     private static final String K_HDR = "HDR";
+    private static final String K_MP = "MP";
 
     private List<String> quickKeys(Modes.Mode mode) {
         List<String> keys = new ArrayList<>();
@@ -617,25 +643,28 @@ public class KameraUI {
             keys.add(Options.Kind.TIMER.name());
             keys.add(mode == Modes.Mode.VIDEO ? Options.Kind.VIDEO_RES.name() : Options.Kind.RATIO.name());
         }
+        if( (mode == Modes.Mode.PHOTO || mode == Modes.Mode.PRO) && options.highResLabel() != null )
+            keys.add(K_MP);
         if( mode == Modes.Mode.PHOTO && modes.hdrAvailable() )
             keys.add(K_HDR);
         return keys;
     }
 
+    /** Xiaomi Pro sırası: BD, odak, hız, ISO, EV. */
     private List<String> proKeys() {
         List<String> keys = new ArrayList<>();
         Preview p = main.getPreview();
-        if( p.supportsExposures() )
-            keys.add(Options.Kind.EV.name());
-        if( options.supportsManualExposure() ) {
-            keys.add(Options.Kind.ISO.name());
-            if( p.supportsExposureTime() )
-                keys.add(Options.Kind.SHUTTER.name());
-        }
         if( options.whiteBalance() != null )
             keys.add(Options.Kind.WB.name());
         if( options.focus() != null )
             keys.add(Options.Kind.FOCUS.name());
+        if( options.supportsManualExposure() ) {
+            if( p.supportsExposureTime() )
+                keys.add(Options.Kind.SHUTTER.name());
+            keys.add(Options.Kind.ISO.name());
+        }
+        if( p.supportsExposures() )
+            keys.add(Options.Kind.EV.name());
         return keys;
     }
 
@@ -646,10 +675,11 @@ public class KameraUI {
             case "RATIO": return "Oran";
             case "VIDEO_RES": return "Kalite";
             case "HDR": return "HDR";
-            case "EV": return "Pozlama";
+            case "MP": return "Çözünürlük";
+            case "EV": return "EV";
             case "ISO": return "ISO";
             case "SHUTTER": return "Hız";
-            case "WB": return "Beyaz";
+            case "WB": return "BD";
             case "FOCUS": return "Odak";
             default: return key;
         }
@@ -658,6 +688,10 @@ public class KameraUI {
     private String keyValue(String key) {
         if( K_HDR.equals(key) )
             return modes.hdrOn() ? "Açık" : "Kapalı";
+        if( K_MP.equals(key) ) {
+            String l = options.highResLabel();
+            return options.highResOn() && l != null ? l : "Normal";
+        }
         return options.valueLabel(Options.Kind.valueOf(key));
     }
 
@@ -732,12 +766,12 @@ public class KameraUI {
             return;
         bottomRow.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         if( K_HDR.equals(key) ) {
-            try {
-                modes.setHdr(!modes.hdrOn());
-            }
-            catch(RuntimeException e) {
-                MyDebug.logStackTrace(TAG, "hdr failed", e);
-            }
+            toggleHdr();
+            refreshBottomRowSafe();
+            return;
+        }
+        if( K_MP.equals(key) ) {
+            toggleHighRes();
             refreshBottomRowSafe();
             return;
         }
@@ -771,6 +805,88 @@ public class KameraUI {
             fillStrip(bottomStrip, groups, closeAfterPick);
         }
         bottomStrip.setVisibility(View.VISIBLE);
+    }
+
+    // ---- sağ üst menü (Xiaomi): HDR, ızgara, deklanşör sesi, ayarlar ----
+
+    private void toggleMenu() {
+        if( main.getPreview().isVideoRecording() )
+            return;
+        boolean wasOpen = menuOpen;
+        closeAll();
+        if( wasOpen )
+            return;
+        menuOpen = true;
+        fillMenu();
+        topStrip.setVisibility(View.VISIBLE);
+        backCallback.setEnabled(true);
+    }
+
+    private void fillMenu() {
+        topStrip.removeAllViews();
+        LinearLayout row = new LinearLayout(main);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(8), dp(4), dp(8), dp(8));
+        Modes.Mode mode = modes.current();
+        if( mode == Modes.Mode.PHOTO && modes.hdrAvailable() )
+            addMenuTile(row, "HDR", modes.hdrOn(), () -> { toggleHdr(); return modes.hdrOn(); });
+        addMenuTile(row, "Izgara", options.gridOn(), () -> { options.toggleGrid(); return options.gridOn(); });
+        addMenuTile(row, "Ses", options.soundOn(), () -> { options.toggleSound(); return options.soundOn(); });
+        // ayarlar: açma/kapama değil, sayfaya gider
+        LinearLayout tile = menuTile("Ayarlar", "\u203a", false);
+        tile.setOnClickListener(v -> {
+            closeAll();
+            main.clickedSettings(null);
+        });
+        row.addView(tile, new LinearLayout.LayoutParams(0, dp(56), 1f));
+        topStrip.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private interface Toggle {
+        boolean toggle();
+    }
+
+    private void addMenuTile(LinearLayout row, String label, boolean on, Toggle toggle) {
+        LinearLayout tile = menuTile(label, on ? "Açık" : "Kapalı", on);
+        tile.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            boolean now;
+            try {
+                now = toggle.toggle();
+            }
+            catch(RuntimeException e) {
+                MyDebug.logStackTrace(TAG, "menu toggle failed", e);
+                return;
+            }
+            styleMenuTile((LinearLayout)v, now ? "Açık" : "Kapalı", now);
+        });
+        row.addView(tile, new LinearLayout.LayoutParams(0, dp(56), 1f));
+    }
+
+    private LinearLayout menuTile(String label, String value, boolean on) {
+        LinearLayout tile = new LinearLayout(main);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        TextView l = new TextView(main);
+        l.setText(label);
+        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        l.setSingleLine(true);
+        TextView v = new TextView(main);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        v.setSingleLine(true);
+        tile.addView(l);
+        tile.addView(v);
+        styleMenuTile(tile, value, on);
+        return tile;
+    }
+
+    private void styleMenuTile(LinearLayout tile, String value, boolean on) {
+        TextView l = (TextView)tile.getChildAt(0);
+        TextView v = (TextView)tile.getChildAt(1);
+        v.setText(value);
+        l.setTextColor(on ? colorAccent : colorInk2);
+        v.setTextColor(on ? colorAccent : colorInk);
     }
 
     private void openQuick() {
@@ -845,6 +961,7 @@ public class KameraUI {
             return;
         modeBar.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         closeAll();
+        evHandle.setVisibility(View.GONE);
         try {
             modes.switchTo(m);
         }
@@ -865,9 +982,91 @@ public class KameraUI {
 
     // ---- önizleme hareketleri (MainActivity.dispatchTouchEvent'ten) ----
 
-    private int gState; // 0: yok, 1: izleniyor (önizlemeye geçiyor), 2: bizde, 3: bırakıldı
+    private int gState; // 0: yok, 1: izleniyor (önizlemeye geçiyor), 2: bizde, 3: bırakıldı, 4: pozlama sürükleniyor
     private float gx, gy;
     private boolean closeOnUp;
+    private boolean evDragPossible;
+    private int evStartIdx;
+    private float evStartY;
+
+    // ---- dokun-odakla pozlama güneşi (iPhone ve Xiaomi'de ortak) ----
+
+    private final Runnable hideEvHandle = () -> {
+        if( evHandle != null && gState != 4 )
+            evHandle.setVisibility(View.GONE);
+    };
+
+    private void createEvHandle() {
+        LinearLayout h = new LinearLayout(main);
+        h.setOrientation(LinearLayout.HORIZONTAL);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView sun = new ImageView(main);
+        sun.setImageResource(R.drawable.k_ic_sun);
+        sun.setImageTintList(ColorStateList.valueOf(colorAccent));
+        h.addView(sun, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        evHandleText = new TextView(main);
+        evHandleText.setTextColor(colorAccent);
+        evHandleText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        evHandleText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        evHandleText.setFontFeatureSettings("tnum");
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.setMarginStart(dp(4));
+        h.addView(evHandleText, tlp);
+        h.setVisibility(View.GONE);
+        ((ViewGroup)root).addView(h, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        evHandle = h;
+    }
+
+    private boolean evAvailable() {
+        Preview p = main.getPreview();
+        return p != null && p.getCameraController() != null && !p.isVideoRecording()
+                && p.supportsExposures() && options.isoAuto();
+    }
+
+    /** Önizlemeye dokunuldu (odak önizlemede): güneşi odak noktasının yanında göster. */
+    private void onPreviewTap(float rawX, float rawY) {
+        handler.removeCallbacks(hideEvHandle);
+        if( !evAvailable() ) {
+            evHandle.setVisibility(View.GONE);
+            return;
+        }
+        // iPhone gibi: yeni odak noktası pozlama ayarını sıfırlar (Pro modda elle ayar korunur)
+        if( modes.current() != Modes.Mode.PRO && main.getPreview().getCurrentExposure() != 0 )
+            options.setEvSteps(0);
+        evHandleText.setText("");
+        int[] rootLoc = new int[2];
+        root.getLocationOnScreen(rootLoc);
+        evHandle.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        float w = evHandle.getMeasuredWidth() + dp(40); // değer yazısına yer
+        float x = rawX - rootLoc[0] + dp(44);
+        if( x + w > root.getWidth() - dp(8) )
+            x = rawX - rootLoc[0] - dp(44) - dp(24);
+        evHandle.setTranslationX(x);
+        evHandle.setTranslationY(rawY - rootLoc[1] - dp(12));
+        evHandle.setVisibility(View.VISIBLE);
+        handler.postDelayed(hideEvHandle, 3000);
+    }
+
+    /** Güneş görünürken önizlemede yukarı/aşağı sürüklemek parlaklığı değiştirir (80dp = 1 EV). */
+    private void onEvDrag(float rawY) {
+        Preview p = main.getPreview();
+        if( p.getCameraController() == null )
+            return;
+        float step = p.getExposureStep();
+        if( step <= 0 )
+            return;
+        float evDelta = -(rawY - evStartY) / dp(80);
+        int idx = evStartIdx + Math.round(evDelta / step);
+        idx = Math.max(p.getMinimumExposure(), Math.min(p.getMaximumExposure(), idx));
+        if( idx != p.getCurrentExposure() ) {
+            int beforeWhole = (int)Math.floor(p.getCurrentExposure() * step + 1e-4);
+            options.setEvSteps(idx);
+            int afterWhole = (int)Math.floor(idx * step + 1e-4);
+            if( beforeWhole != afterWhole || idx == 0 )
+                evHandle.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+        evHandleText.setText(Options.formatEv(idx * step));
+    }
 
     private boolean inPreviewZone(float x, float y) {
         int[] loc = new int[2];
@@ -906,21 +1105,38 @@ public class KameraUI {
                 if( main.getPreview().isVideoRecording() )
                     return TOUCH_PASS;
                 gState = 1;
+                evDragPossible = evHandle.getVisibility() == View.VISIBLE && evAvailable();
                 return TOUCH_PASS;
             case MotionEvent.ACTION_POINTER_DOWN:
                 if( gState == 1 )
                     gState = 3; // iki parmak: zoom önizlemenin
-                return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
+                return gState == 2 || gState == 4 ? TOUCH_CONSUME : TOUCH_PASS;
             case MotionEvent.ACTION_MOVE:
                 if( gState == 1 ) {
                     float dx = e.getRawX() - gx;
                     float dy = e.getRawY() - gy;
                     if( Math.hypot(dx, dy) > dp(16) ) {
+                        if( evDragPossible && Math.abs(dy) > Math.abs(dx) ) {
+                            gState = 4;
+                            handler.removeCallbacks(hideEvHandle);
+                            evStartIdx = main.getPreview().getCurrentExposure();
+                            evStartY = e.getRawY();
+                            return TOUCH_START_CONSUME;
+                        }
                         gState = 2;
                         closeOnUp = false;
                         return TOUCH_START_CONSUME;
                     }
                     return TOUCH_PASS;
+                }
+                if( gState == 4 ) {
+                    try {
+                        onEvDrag(e.getRawY());
+                    }
+                    catch(RuntimeException ex) {
+                        MyDebug.logStackTrace(TAG, "ev drag failed", ex);
+                    }
+                    return TOUCH_CONSUME;
                 }
                 return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
             case MotionEvent.ACTION_UP:
@@ -929,9 +1145,28 @@ public class KameraUI {
                     onSwipe(e.getRawX() - gx, e.getRawY() - gy);
                     return TOUCH_CONSUME;
                 }
+                if( gState == 4 ) {
+                    gState = 0;
+                    handler.postDelayed(hideEvHandle, 3000);
+                    return TOUCH_CONSUME;
+                }
+                if( gState == 1 ) {
+                    // dokunma: önizleme odaklar, biz güneşi gösteririz
+                    try {
+                        onPreviewTap(e.getRawX(), e.getRawY());
+                    }
+                    catch(RuntimeException ex) {
+                        MyDebug.logStackTrace(TAG, "tap failed", ex);
+                    }
+                }
                 gState = 0;
                 return TOUCH_PASS;
             case MotionEvent.ACTION_CANCEL:
+                if( gState == 4 ) {
+                    gState = 0;
+                    handler.postDelayed(hideEvHandle, 3000);
+                    return TOUCH_CONSUME;
+                }
                 if( gState == 2 ) {
                     gState = 0;
                     return TOUCH_CONSUME;
@@ -939,7 +1174,7 @@ public class KameraUI {
                 gState = 0;
                 return TOUCH_PASS;
             default:
-                return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
+                return gState == 2 || gState == 4 ? TOUCH_CONSUME : TOUCH_PASS;
         }
     }
 
@@ -1148,7 +1383,7 @@ public class KameraUI {
 
     private void applyUiRotation() {
         float target = uiRotationDegrees();
-        View[] views = {flash, timer, ratio, hdr, settings, thumb, flip, rec};
+        View[] views = {flash, timer, ratio, mp, menu, thumb, flip, rec};
         for(View view : views)
             rotateTo(view, target);
         for(int i = 0; i < zoomRow.getChildCount(); i++)
