@@ -766,6 +766,23 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         return sharedPreferences.getBoolean(PreferenceKeys.AllowLongPressPreferenceKey, true);
     }
 
+    /** Kamera: ayarlar ekranındaki "Ayarları sıfırla" (Open Camera'nın sıfırlamasıyla aynı) ve yeniden başlat. */
+    public void kameraResetSettings() {
+        SharedPreferences.Editor editor = PreferenceManager.getDefaultSharedPreferences(this).edit();
+        editor.clear();
+        editor.putBoolean(PreferenceKeys.FirstTimePreferenceKey, true);
+        try {
+            PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            editor.putInt(PreferenceKeys.LatestVersionPreferenceKey, pInfo.versionCode);
+        }
+        catch(PackageManager.NameNotFoundException e) {
+            MyDebug.logStackTrace(TAG, "NameNotFoundException trying to get version number", e);
+        }
+        editor.apply();
+        setDeviceDefaults();
+        restartOpenCamera();
+    }
+
     /* This method sets the preference defaults which are set specific for a particular device.
      * This method should be called when Open Camera is run for the very first time after installation,
      * or when the user has requested to "Reset settings".

@@ -1,5 +1,4 @@
-Gelişmiş ayarlar yenilendi.
-- Gelişmiş ayarlar artık bizim tasarımda, konulara göre sayfalarda: Çekim, Fotoğraf, Damga, Video, Önizleme yardımcıları, Ekran ve cihaz, Dosya adları, Konum ve gizlilik
-- Bir ayara bağlı ayarlar sadece o açıkken görünür (ör. damga açılınca biçimleri)
-- Ana ayarlara Yüz algılama eklendi; Tekrarlı çekim, Tarih damgası, Hızlı işleme ve Çekim kaydı gelişmiş ayarlara taşındı
-- Nadir kullanılan ayarlar (kayıt klasörü, uzaktan kumanda, yedekleme, lisanslar) için Open Camera'nın özgün ekranı en altta duruyor
+Ayarlar: kayıt klasörü ve sıfırlama eklendi, eski ekran kaldırıldı.
+- Gelişmiş ayarlar → Kayıt: fotoğraf ve videoların kaydedileceği klasörü seç (DCIM/OpenCamera, DCIM/Camera ya da kendi adın)
+- Gelişmiş ayarlar → Diğer: Ayarları sıfırla (onay sorar, fotoğraflar silinmez)
+- Open Camera'nın eski ayar ekranına giden satır kaldırıldı

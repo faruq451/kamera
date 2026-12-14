@@ -397,16 +397,13 @@ public class SettingsScreen {
         actionRow(card, "Ekran ve cihaz", "Ekran parlaklığı, kilit ekranı, titreşim, yön kilidi.", () -> pushBuilt(this::buildAdvDevicePage));
 
         card = section(body, "Kayıt");
-        actionRow(card, "Dosya adları", "Fotoğraf ve video adlarının nasıl yazılacağı.", () -> pushBuilt(this::buildAdvFilesPage));
+        actionRow(card, "Kayıt", "Kayıt klasörü ve dosya adları.", () -> pushBuilt(this::buildAdvFilesPage));
         actionRow(card, "Konum ve gizlilik", "Pusula yönü, cihaz bilgisi, sanatçı ve telif hakkı.", () -> pushBuilt(this::buildAdvPrivacyPage));
 
         card = section(body, "Diğer");
         actionRow(card, "Çekim kaydı", "Her fotoğrafın süresi ve ayrıntıları. Kopyalayıp gönderebilirsin.",
                 () -> pushBuilt(this::buildLogPage));
-        actionRow(card, "Open Camera'nın özgün ayarları", "Nadir ayarlar: kayıt klasörü, uzaktan kumanda, ayarları yedekleme ve sıfırlama, lisanslar.", () -> {
-            close();
-            main.clickedSettings(null);
-        });
+        actionRow(card, "Ayarları sıfırla", "Bütün ayarlar ilk kurulumdaki haline döner.", this::confirmReset);
         infoRow(card, "Sürüm", versionName());
         infoRow(card, "Temel", "Open Camera 1.57 · GPL v3");
         return page;
@@ -601,11 +598,38 @@ public class SettingsScreen {
 
     private View buildAdvFilesPage() {
         LinearLayout[] b = new LinearLayout[1];
-        LinearLayout page = page("Dosya adları", b);
+        LinearLayout page = page("Kayıt", b);
         LinearLayout body = b[0];
         final SharedPreferences sp = prefs();
 
-        LinearLayout card = section(body, "Ön ek");
+        LinearLayout card = section(body, "Klasör");
+        String folder = sp.getString(PreferenceKeys.SaveLocationPreferenceKey, "OpenCamera");
+        boolean saf = sp.getBoolean(PreferenceKeys.UsingSAFPreferenceKey, false);
+        List<String> fl = new ArrayList<>();
+        List<String> fv = new ArrayList<>();
+        fl.add("DCIM/OpenCamera");
+        fv.add("OpenCamera");
+        fl.add("DCIM/Camera (telefonun kamera klasörü)");
+        fv.add("Camera");
+        if( !saf && !folder.equals("OpenCamera") && !folder.equals("Camera") ) {
+            fl.add("DCIM/" + folder);
+            fv.add(folder);
+        }
+        fl.add("Başka bir ad…");
+        fv.add(FOLDER_CUSTOM);
+        choiceRow(card, "Kayıt klasörü", "Fotoğraf ve videoların kaydedileceği yer.",
+                fl.toArray(new String[0]), fv.toArray(new String[0]),
+                () -> saf ? "" : sp.getString(PreferenceKeys.SaveLocationPreferenceKey, "OpenCamera"),
+                v -> {
+                    if( v.equals(FOLDER_CUSTOM) ) {
+                        host.post(() -> pushBuilt(() -> buildTextPage("Klasör adı", "DCIM içinde bu adla bir klasör kullanılır.", PreferenceKeys.SaveLocationPreferenceKey, "OpenCamera")));
+                        return;
+                    }
+                    putBoolean(PreferenceKeys.UsingSAFPreferenceKey, false);
+                    putString(PreferenceKeys.SaveLocationPreferenceKey, v);
+                });
+
+        card = section(body, "Dosya adı");
         textPref(card, "Fotoğraf", "Dosya adının başı (ör. IMG_20260101_120000).", "preference_save_photo_prefix", "IMG_");
         textPref(card, "Video", "Dosya adının başı (ör. VID_20260101_120000).", "preference_save_video_prefix", "VID_");
 
@@ -740,6 +764,20 @@ public class SettingsScreen {
         changed = true;
     }
 
+    private static final String FOLDER_CUSTOM = "kamera_folder_custom";
+
+    private void confirmReset() {
+        new android.app.AlertDialog.Builder(main)
+                .setTitle("Ayarlar sıfırlansın mı?")
+                .setMessage("Bütün ayarlar ilk kurulumdaki haline döner ve kamera yeniden başlar. Fotoğrafların silinmez.")
+                .setPositiveButton("Sıfırla", (d, w) -> {
+                    open = false;
+                    main.kameraResetSettings();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+    }
+
     // ---- Open Camera ayarları için kısayollar ----
 
     private void boolPref(LinearLayout card, String title, String subtitle, String key, boolean def) {
@@ -815,7 +853,17 @@ public class SettingsScreen {
         lp.setMargins(dp(16), dp(16), dp(16), 0);
         body.addView(save, lp);
         save.setOnClickListener(v -> {
-            putString(key, edit.getText().toString());
+            String text = edit.getText().toString();
+            if( key.equals(PreferenceKeys.SaveLocationPreferenceKey) ) {
+                // sadece DCIM içinde bir klasör adı: eğik çizgi ve ".." olmasın
+                text = text.replace("..", "").replace("/", "").replace("\\", "").trim();
+                if( text.isEmpty() ) {
+                    android.widget.Toast.makeText(main, "Bir klasör adı yaz.", android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                putBoolean(PreferenceKeys.UsingSAFPreferenceKey, false);
+            }
+            putString(key, text);
             android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)main.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
             imm.hideSoftInputFromWindow(edit.getWindowToken(), 0);
             pop();
