@@ -2740,20 +2740,27 @@ public class DrawPreview {
                 thumbnail_anim_src_rect.top = 0;
                 thumbnail_anim_src_rect.right = last_thumbnail.getWidth();
                 thumbnail_anim_src_rect.bottom = last_thumbnail.getHeight();
-                View galleryButton = main_activity.findViewById(R.id.gallery);
+                // Kamera: animate towards the Kamera thumbnail (the old gallery button is hidden)
+                View galleryButton = main_activity.getKameraThumbnailView();
+                if( galleryButton == null || galleryButton.getWidth() <= 0 )
+                    galleryButton = main_activity.findViewById(R.id.gallery);
+                int [] target_loc = new int[2];
+                int [] canvas_loc = new int[2];
+                galleryButton.getLocationOnScreen(target_loc);
+                main_activity.getPreview().getView().getLocationOnScreen(canvas_loc);
                 float alpha = ((float)time)/(float)duration;
 
                 int st_x = canvas.getWidth()/2;
                 int st_y = canvas.getHeight()/2;
-                int nd_x = galleryButton.getLeft() + galleryButton.getWidth()/2;
-                int nd_y = galleryButton.getTop() + galleryButton.getHeight()/2;
+                int nd_x = target_loc[0] - canvas_loc[0] + galleryButton.getWidth()/2;
+                int nd_y = target_loc[1] - canvas_loc[1] + galleryButton.getHeight()/2;
                 int thumbnail_x = (int)( (1.0f-alpha)*st_x + alpha*nd_x );
                 int thumbnail_y = (int)( (1.0f-alpha)*st_y + alpha*nd_y );
 
                 float st_w = canvas.getWidth();
                 float st_h = canvas.getHeight();
-                float nd_w = galleryButton.getWidth();
-                float nd_h = galleryButton.getHeight();
+                float nd_w = Math.max(1, galleryButton.getWidth());
+                float nd_h = Math.max(1, galleryButton.getHeight());
                 //int thumbnail_w = (int)( (1.0f-alpha)*st_w + alpha*nd_w );
                 //int thumbnail_h = (int)( (1.0f-alpha)*st_h + alpha*nd_h );
                 float correction_w = st_w/nd_w - 1.0f;

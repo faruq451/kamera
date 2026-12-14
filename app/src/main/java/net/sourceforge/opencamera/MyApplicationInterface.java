@@ -2593,8 +2593,12 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             int height = thumbnail.getHeight();
             if( MyDebug.LOG )
                 Log.d(TAG, "    video thumbnail size " + width + " x " + height);
-            if( width > galleryButton.getWidth() ) {
-                float scale = (float) galleryButton.getWidth() / width;
+            // Kamera: the old gallery button is hidden (width 0), so scale to the Kamera thumbnail size
+            int target_width = galleryButton.getWidth();
+            if( target_width <= 0 )
+                target_width = main_activity.getResources().getDimensionPixelSize(R.dimen.k_size_thumb);
+            if( width > target_width ) {
+                float scale = (float) target_width / width;
                 int new_width = Math.round(scale * width);
                 int new_height = Math.round(scale * height);
                 if( MyDebug.LOG )

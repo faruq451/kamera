@@ -5825,6 +5825,11 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         return this.preview;
     }
 
+    /** Kamera: the gallery thumbnail of the new main screen, or null. */
+    public View getKameraThumbnailView() {
+        return kameraUI == null ? null : kameraUI.getThumbnailView();
+    }
+
     public boolean isCameraInBackground() {
         return this.camera_in_background;
     }

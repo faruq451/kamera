@@ -208,6 +208,10 @@ public class KameraUI {
             orientationListener.disable();
     }
 
+    public View getThumbnailView() {
+        return thumb;
+    }
+
     /** Open Camera galeri küçük resmini güncellediğinde çağrılır (null = boş). */
     public void setThumbnail(Bitmap bitmap) {
         if( thumb != null )
