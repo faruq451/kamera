@@ -12,7 +12,7 @@
         android:layout_centerInParent="true"
         />
     
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/take_photo"
         android:layout_width="100dp"
         android:layout_height="100dp"
@@ -25,7 +25,7 @@
         android:background="@null"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/switch_camera"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -40,7 +40,7 @@
         android:backgroundTintMode="src_in"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/switch_multi_camera"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -59,7 +59,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/pause_video"
         android:layout_width="70dp"
         android:layout_height="70dp"
@@ -87,7 +87,7 @@
         />
 
     <!-- don't have alpha too low, as otherwise flags up Google Play prelaunch warning about contrast ratio too low (should be at least 3)-->
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/switch_video"
         android:layout_width="60dp"
         android:layout_height="60dp"
@@ -102,7 +102,7 @@
         />
 
     <!-- need large padding than pause_video, to reflect that pause_video icon has padding built into the png image -->
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/take_photo_when_video_recording"
         android:layout_width="70dp"
         android:layout_height="70dp"
@@ -116,7 +116,7 @@
         android:visibility="gone"
         />
 
-    <SeekBar
+    <net.sourceforge.opencamera.kamera.GhostSeekBar
         android:id="@+id/zoom_seekbar"
         android:contentDescription="@string/zoom"
         android:layout_width="150dp"
@@ -165,7 +165,7 @@
         when the thumbnail aspect ratio doesn't match the button aspect ratio, to avoid showing a
         shaded background
         -->
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/gallery"
         android:layout_width="44dp"
         android:layout_height="44dp"
@@ -179,7 +179,7 @@
         android:onClick="clickedGallery"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/settings"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -193,7 +193,7 @@
         android:onClick="clickedSettings"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/popup"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -207,7 +207,7 @@
         android:onClick="clickedPopupSettings"
         />
     
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/exposure"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -283,7 +283,7 @@
         android:visibility="gone"
         />
 
-    <!--<ImageButton
+    <!--<net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/switch_video"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -297,7 +297,7 @@
         android:onClick="clickedSwitchVideo"
         />-->
 
-    <!--<ImageButton
+    <!--<net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/switch_camera"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -371,7 +371,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/cycle_flash"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"

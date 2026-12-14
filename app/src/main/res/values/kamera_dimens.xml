@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="k_space_1">4dp</dimen>
+    <dimen name="k_space_2">8dp</dimen>
+    <dimen name="k_space_3">12dp</dimen>
+    <dimen name="k_space_4">16dp</dimen>
+    <dimen name="k_space_6">24dp</dimen>
+    <dimen name="k_space_8">32dp</dimen>
+    <dimen name="k_radius_sm">8dp</dimen>
+    <dimen name="k_radius_md">12dp</dimen>
+    <dimen name="k_radius_lg">20dp</dimen>
+    <dimen name="k_size_touch">48dp</dimen>
+    <dimen name="k_size_icon">24dp</dimen>
+    <dimen name="k_size_shutter">72dp</dimen>
+    <dimen name="k_size_thumb">44dp</dimen>
+    <dimen name="k_size_zoom">36dp</dimen>
+    <dimen name="k_size_zoom_selected">40dp</dimen>
+    <dimen name="k_size_topbar">52dp</dimen>
+    <dimen name="k_text_mode">13sp</dimen>
+    <dimen name="k_text_zoom">12sp</dimen>
+    <dimen name="k_text_value">14sp</dimen>
+</resources>

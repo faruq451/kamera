@@ -1,0 +1,2 @@
+Yeni ana ekran: üst şerit (flaş, en-boy oranı, hızlı ayarlar, ayarlar), zoom düğmeleri (dokun ya da sağa-sola sürükle), FOTOĞRAF/VİDEO geçişi, yeni deklanşör. Ekran dik kalır, telefon yan çevrilince ikonlar döner.
+Uygulama içi güncelleme: yeni sürüm çıkınca uygulama sorar ve kendisi indirir.

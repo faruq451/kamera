@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kamera arayüz stili: https://claude.ai/artifact/2xKqqZp5PWQuATTcm8ksba (tokens.json ile birebir) -->
+<resources>
+    <color name="k_bg">#FF000000</color>
+    <color name="k_surface_1">#FF161616</color>
+    <color name="k_surface_2">#FF232323</color>
+    <color name="k_surface_3">#FF2E2E2E</color>
+    <color name="k_line">#FF3A3A3A</color>
+    <color name="k_ink">#FFFFFFFF</color>
+    <color name="k_ink_2">#FFA3A3A3</color>
+    <color name="k_ink_3">#FF6B6B6B</color>
+    <color name="k_accent">#FFFFD000</color>
+    <color name="k_accent_ink">#FF000000</color>
+    <color name="k_record">#FFF2352B</color>
+    <color name="k_scrim">#73000000</color>
+</resources>

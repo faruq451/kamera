@@ -132,6 +132,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
 
     private Preview preview;
     private OrientationEventListener orientationEventListener;
+    private net.sourceforge.opencamera.kamera.KameraUI kameraUI; // Kamera: yeni ana ekran
+    private net.sourceforge.opencamera.kamera.Updater kameraUpdater; // Kamera: uygulama içi güncelleme
     private View.OnLayoutChangeListener layoutChangeListener;
     private int large_heap_memory;
     private boolean supports_auto_stabilise;
@@ -435,6 +437,11 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
 
         // initialise state of on-screen icons
         mainUI.getOnScreenIcons().updateOnScreenIcons();
+
+        // Kamera: yeni ana ekran katmanı
+        kameraUI = new net.sourceforge.opencamera.kamera.KameraUI(this);
+        kameraUI.attach();
+        kameraUpdater = new net.sourceforge.opencamera.kamera.Updater(this);
 
         if( MainActivity.lock_to_landscape ) {
             // listen for orientation event change (only required if lock_to_landscape==true
@@ -1304,6 +1311,10 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
             debug_time = System.currentTimeMillis();
         }
         super.onResume();
+        if( kameraUI != null )
+            kameraUI.onResume();
+        if( kameraUpdater != null )
+            kameraUpdater.onResume();
         this.app_is_paused = false; // must be set before initLocation() at least
 
         // this is intentionally true, not false, as the uncovering happens in DrawPreview when we receive frames from the camera after it's opened
@@ -1493,6 +1504,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
             debug_time = System.currentTimeMillis();
         }
         super.onPause(); // docs say to call this before freeing other things
+        if( kameraUI != null )
+            kameraUI.onPause();
         this.app_is_paused = true;
 
         mainUI.destroyPopup(); // important as user could change/reset settings from Android settings when pausing
@@ -4126,6 +4139,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
 	    /*if( MyDebug.LOG )
 			Log.d(TAG, "padding: " + bottom);*/
         galleryButton.setImageBitmap(null);
+        if( kameraUI != null )
+            kameraUI.setThumbnail(null); // before gallery_bitmap is recycled below
         galleryButton.setImageResource(R.drawable.baseline_photo_library_white_48);
         // workaround for setImageResource also resetting padding, Android bug
         galleryButton.setPadding(left, top, right, bottom);
@@ -4151,6 +4166,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         }
         ImageButton galleryButton = this.findViewById(R.id.gallery);
         galleryButton.setImageBitmap(thumbnail);
+        if( kameraUI != null )
+            kameraUI.setThumbnail(thumbnail); // before the old gallery_bitmap is recycled below
         if( gallery_bitmap != null ) {
             gallery_bitmap.recycle();
         }

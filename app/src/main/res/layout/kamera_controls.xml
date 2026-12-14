@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kamera ana ekranı (stil: https://claude.ai/artifact/2xKqqZp5PWQuATTcm8ksba).
+     Open Camera'nın kendi düğmelerinin üstüne binen katman. Boş alanlar dokunmayı
+     alttaki önizlemeye geçirir (odaklama, iki parmakla zoom). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/k_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Üst şerit -->
+    <FrameLayout
+        android:id="@+id/k_topbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@color/k_scrim">
+
+        <FrameLayout
+            android:id="@+id/k_topbar_inner"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/k_size_topbar"
+            android:paddingStart="@dimen/k_space_2"
+            android:paddingEnd="@dimen/k_space_2">
+
+            <ImageButton
+                android:id="@+id/k_flash"
+                android:layout_width="@dimen/k_size_touch"
+                android:layout_height="@dimen/k_size_touch"
+                android:layout_gravity="start|center_vertical"
+                android:background="@null"
+                android:contentDescription="@string/k_flash"
+                android:scaleType="center"
+                android:src="@drawable/k_ic_flash_off" />
+
+            <TextView
+                android:id="@+id/k_ratio"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/k_size_touch"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:minWidth="@dimen/k_size_touch"
+                android:textColor="@color/k_ink"
+                android:textSize="@dimen/k_text_value"
+                android:fontFeatureSettings="tnum"
+                android:text="4:3" />
+
+            <LinearLayout
+                android:id="@+id/k_rec"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/k_bg_rec"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/k_space_3"
+                android:paddingTop="@dimen/k_space_1"
+                android:paddingEnd="@dimen/k_space_3"
+                android:paddingBottom="@dimen/k_space_1"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/k_dot_rec" />
+
+                <TextView
+                    android:id="@+id/k_rec_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/k_space_2"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/k_ink"
+                    android:textSize="@dimen/k_text_value"
+                    android:text="00:00" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/k_top_right"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/k_more"
+                    android:layout_width="@dimen/k_size_touch"
+                    android:layout_height="@dimen/k_size_touch"
+                    android:background="@null"
+                    android:contentDescription="@string/k_quick_settings"
+                    android:scaleType="center"
+                    android:src="@drawable/k_ic_more" />
+
+                <ImageButton
+                    android:id="@+id/k_settings"
+                    android:layout_width="@dimen/k_size_touch"
+                    android:layout_height="@dimen/k_size_touch"
+                    android:background="@null"
+                    android:contentDescription="@string/k_settings"
+                    android:scaleType="center"
+                    android:src="@drawable/k_ic_tune" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Zoom düğmeleri: dikey konumu kodda önizlemenin alt kenarına göre ayarlanır -->
+    <LinearLayout
+        android:id="@+id/k_zoom_row"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:background="@drawable/k_bg_zoom_row"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/k_space_1"
+        android:visibility="invisible" />
+
+    <!-- Alt alan: mod seçici + kontrol sırası -->
+    <LinearLayout
+        android:id="@+id/k_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/k_scrim"
+        android:orientation="vertical"
+        android:paddingBottom="@dimen/k_space_8">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingTop="@dimen/k_space_2"
+            android:paddingBottom="@dimen/k_space_2">
+
+            <TextView
+                android:id="@+id/k_mode_video"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/k_space_3"
+                android:paddingStart="@dimen/k_space_3"
+                android:paddingTop="@dimen/k_space_2"
+                android:paddingEnd="@dimen/k_space_3"
+                android:paddingBottom="@dimen/k_space_2"
+                android:letterSpacing="0.08"
+                android:text="@string/k_mode_video"
+                android:textColor="@color/k_ink_2"
+                android:textSize="@dimen/k_text_mode"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/k_mode_photo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/k_space_3"
+                android:paddingStart="@dimen/k_space_3"
+                android:paddingTop="@dimen/k_space_2"
+                android:paddingEnd="@dimen/k_space_3"
+                android:paddingBottom="@dimen/k_space_2"
+                android:letterSpacing="0.08"
+                android:text="@string/k_mode_photo"
+                android:textColor="@color/k_accent"
+                android:textSize="@dimen/k_text_mode"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/k_size_shutter"
+            android:layout_marginTop="@dimen/k_space_2"
+            android:paddingStart="@dimen/k_space_6"
+            android:paddingEnd="@dimen/k_space_6">
+
+            <ImageView
+                android:id="@+id/k_thumb"
+                android:layout_width="@dimen/k_size_thumb"
+                android:layout_height="@dimen/k_size_thumb"
+                android:layout_gravity="start|center_vertical"
+                android:background="@drawable/k_bg_thumb"
+                android:contentDescription="@string/k_gallery"
+                android:scaleType="centerCrop" />
+
+            <net.sourceforge.opencamera.kamera.ShutterView
+                android:id="@+id/k_shutter"
+                android:layout_width="@dimen/k_size_shutter"
+                android:layout_height="@dimen/k_size_shutter"
+                android:layout_gravity="center"
+                android:contentDescription="@string/k_shutter" />
+
+            <ImageButton
+                android:id="@+id/k_flip"
+                android:layout_width="@dimen/k_size_thumb"
+                android:layout_height="@dimen/k_size_thumb"
+                android:layout_gravity="end|center_vertical"
+                android:background="@drawable/k_bg_flip"
+                android:contentDescription="@string/k_switch_camera"
+                android:scaleType="center"
+                android:src="@drawable/k_ic_flip" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

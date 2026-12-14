@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="k_mode_photo">FOTOĞRAF</string>
+    <string name="k_mode_video">VİDEO</string>
+    <string name="k_flash">Flaş</string>
+    <string name="k_quick_settings">Hızlı ayarlar</string>
+    <string name="k_settings">Ayarlar</string>
+    <string name="k_shutter">Deklanşör</string>
+    <string name="k_gallery">Galeri</string>
+    <string name="k_switch_camera">Kamerayı çevir</string>
+    <string name="k_update_title">Yeni sürüm hazır</string>
+    <string name="k_update_now">Güncelle</string>
+    <string name="k_update_later">Sonra</string>
+    <string name="k_update_downloading">İndiriliyor…</string>
+    <string name="k_update_failed">Güncelleme indirilemedi.</string>
+    <string name="k_update_permission">Güncellemeyi kurabilmek için bu uygulamaya \"bilinmeyen uygulamaları yükleme\" izni ver, sonra geri dön.</string>
+    <string name="k_update_open_settings">İzni aç</string>
+</resources>
