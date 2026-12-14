@@ -1,3 +1,4 @@
-Akıllı fotoğraf hızlandırma (2. adım).
-- Birleştirmede iş, çekirdekler arasında sabit bölünmek yerine ortak sıradan dağıtılıyor: hızlı çekirdekler daha çok iş alıyor
-- Sonuç birebir aynı, sadece daha hızlı olmalı
+Akıllı fotoğraf: küçük resim hemen.
+- Deklanşöre basınca köşedeki küçük resim ilk kareden hemen güncelleniyor (iPhone gibi)
+- Asıl fotoğraf arka planda birleştirilip kaydedilince küçük resim onunla değişiyor
+- Çekim kaydında "küçük resim" süresi de yazıyor

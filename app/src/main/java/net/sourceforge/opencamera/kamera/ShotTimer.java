@@ -23,6 +23,8 @@ public final class ShotTimer {
 
     private static volatile long press, captured, ready, mergeStart, mergeEnd;
     private static volatile int frames;
+    private static volatile long quickThumb;
+    private static volatile boolean quickClaimed;
     private static volatile String context = "";
     private static final java.util.LinkedHashMap<String, Long> stages = new java.util.LinkedHashMap<>();
     private static volatile String note = "";
@@ -37,7 +39,8 @@ public final class ShotTimer {
     /** @param ctx çekim ayrıntıları (kamera, mod, akıllı fotoğraf, sahne) */
     public static void press(String ctx) {
         press = now();
-        captured = ready = mergeStart = mergeEnd = 0;
+        captured = ready = mergeStart = mergeEnd = quickThumb = 0;
+        quickClaimed = false;
         frames = 0;
         context = ctx == null ? "" : ctx;
         synchronized( stages ) {
@@ -52,6 +55,19 @@ public final class ShotTimer {
             captured = now();
             frames += n;
         }
+    }
+
+    /** Bu çekim için hızlı küçük resim bir kez yapılır. */
+    public static synchronized boolean claimQuickThumb() {
+        if( press == 0 || quickClaimed )
+            return false;
+        quickClaimed = true;
+        return true;
+    }
+
+    public static void quickThumb() {
+        if( press != 0 && quickThumb == 0 )
+            quickThumb = now();
     }
 
     public static void ready() {
@@ -102,6 +118,8 @@ public final class ShotTimer {
             sb.append(" · çekim ").append(sec(captured - press));
         if( ready != 0 )
             sb.append(" · yeni çekime hazır ").append(sec(ready - press));
+        if( quickThumb != 0 )
+            sb.append(" · küçük resim ").append(sec(quickThumb - press));
         if( mergeStart != 0 && captured != 0 )
             sb.append(" · sırada bekleme ").append(sec(mergeStart - captured));
         if( mergeStart != 0 && mergeEnd != 0 )

@@ -2967,11 +2967,58 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         drawPreview.clearContinuousFocusMove();
     }
 
+    private volatile boolean kameraQuickThumbShown;
+
+    /** Kamera: çok kareli çekimde ilk kareden küçük resmi hemen göster (iPhone gibi); asıl fotoğraf arka planda
+     *  birleştirilip kaydedilince küçük resim onunla değişir. */
+    private void kameraQuickThumbnail(final byte [] data) {
+        final boolean mirror = main_activity.getPreview().getCameraController() != null
+                && main_activity.getPreview().getCameraController().getFacing() == net.sourceforge.opencamera.cameracontroller.CameraController.Facing.FACING_FRONT
+                && sharedPreferences.getString(PreferenceKeys.FrontCameraMirrorKey, "preference_front_camera_mirror_no").equals("preference_front_camera_mirror_photo");
+        int view_w = main_activity.getPreview().getView().getWidth();
+        net.sourceforge.opencamera.cameracontroller.CameraController.Size size = main_activity.getPreview().getCurrentPictureSize();
+        int ratio = (size != null && view_w > 0) ? (int)Math.ceil((double)size.width / view_w) : 4;
+        final int sample_size = Integer.highestOneBit(Math.max(1, ratio));
+        new Thread(() -> {
+            try {
+                android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+                options.inSampleSize = sample_size;
+                Bitmap thumb = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, options);
+                if( thumb == null )
+                    return;
+                thumb = ImageUtils.rotateForExif(thumb, data);
+                if( mirror ) {
+                    android.graphics.Matrix m = new android.graphics.Matrix();
+                    m.preScale(-1.0f, 1.0f);
+                    Bitmap mirrored = Bitmap.createBitmap(thumb, 0, 0, thumb.getWidth(), thumb.getHeight(), m, true);
+                    if( mirrored != thumb ) {
+                        thumb.recycle();
+                        thumb = mirrored;
+                    }
+                }
+                final Bitmap thumb_f = thumb;
+                main_activity.runOnUiThread(() -> {
+                    kameraQuickThumbShown = true;
+                    main_activity.updateGalleryIcon(thumb_f);
+                    drawPreview.updateThumbnail(thumb_f, false, true);
+                    net.sourceforge.opencamera.kamera.ShotTimer.quickThumb();
+                });
+            }
+            catch(RuntimeException | OutOfMemoryError e) {
+                MyDebug.logStackTrace(TAG, "quick thumbnail failed", e);
+            }
+        }, "KameraQuickThumb").start();
+    }
+
     void updateThumbnail(Bitmap thumbnail, boolean is_video) {
         if( MyDebug.LOG )
             Log.d(TAG, "updateThumbnail");
         main_activity.updateGalleryIcon(thumbnail);
-        drawPreview.updateThumbnail(thumbnail, is_video, true);
+        // Kamera: hızlı küçük resim zaten gösterildiyse ikinci kez animasyon yapma
+        boolean animate = is_video || !kameraQuickThumbShown;
+        if( !is_video )
+            kameraQuickThumbShown = false;
+        drawPreview.updateThumbnail(thumbnail, is_video, animate);
         if( !is_video )
             net.sourceforge.opencamera.kamera.ShotTimer.saved(main_activity);
         if( !is_video && this.getPausePreviewPref() && main_activity.getPreview().isPreviewPaused() ) {
@@ -3692,6 +3739,8 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         if( MyDebug.LOG )
             Log.d(TAG, "onPictureTaken");
         net.sourceforge.opencamera.kamera.ShotTimer.captured(1);
+        if( getPhotoMode() == PhotoMode.NoiseReduction && !main_activity.getPreview().isVideo() && net.sourceforge.opencamera.kamera.ShotTimer.claimQuickThumb() )
+            kameraQuickThumbnail(data);
 
         n_capture_images++;
         if( MyDebug.LOG )
