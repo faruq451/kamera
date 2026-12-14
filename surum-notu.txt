@@ -1,5 +1,6 @@
-Pro mod: kaydırmalı cetvel.
-- BD, Odak, Hız, ISO, EV'ye dokun: altta kaydırmalı cetvel açılır, sağdaki ok otomatiğe döndürür
-- ISO ve enstantane 1/3 adımlı (ince ayar)
-- Beyaz dengesi Kelvin cinsinden (2000K–8000K)
-- Odak elle mesafe ayarlı (∞'dan en yakına)
+Pro mod düzeltmeleri.
+- Cetvel açılınca alt alan büyüyüp önizlemeyi örtmüyor, zoom düğmeleri zıplamıyor
+- Cetvel açıkken üstte sadece ayar adları kalıyor (değer cetvelde)
+- BD/Odak/Hız/ISO yazıları hücrelerinde ortalandı
+- Otomatikteyken kameranın o anki değeri gri gösteriliyor (ör. A 1/50, A 400)
+- Sıfırlama simgesi düzeltildi

@@ -774,33 +774,52 @@ public class KameraUI {
                 item.setGravity(Gravity.CENTER);
                 item.setTag(key);
                 TextView label = new TextView(main);
+                label.setGravity(Gravity.CENTER_HORIZONTAL);
                 label.setText(keyLabel(key));
                 label.setTextColor(colorInk2);
                 label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
                 label.setSingleLine(true);
                 TextView value = new TextView(main);
+                value.setGravity(Gravity.CENTER_HORIZONTAL);
                 value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
                 value.setFontFeatureSettings("tnum");
                 value.setSingleLine(true);
-                item.addView(label);
-                item.addView(value);
+                item.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                item.addView(value, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 item.setOnClickListener(v -> onRowItem(key));
                 bottomRow.addView(item, new LinearLayout.LayoutParams(0, dp(52), 1f));
             }
         }
         bottomRow.setVisibility(View.VISIBLE);
         boolean evLocked = !options.isoAuto();
+        // Pro: alan sabit yükseklikte; cetvel açıkken sadece sekme adları kalır (önizlemeyi örtmesin, zıplamasın)
+        boolean pro = !quickOpen && mode == Modes.Mode.PRO;
+        boolean compact = pro && proKind != null;
+        int itemH = !pro ? dp(52) : compact ? dp(PRO_TABS_H) : dp(PRO_TABS_H + PRO_RULER_H);
         for(int i = 0; i < bottomRow.getChildCount(); i++) {
             LinearLayout item = (LinearLayout)bottomRow.getChildAt(i);
+            if( item.getLayoutParams().height != itemH ) {
+                item.getLayoutParams().height = itemH;
+                item.requestLayout();
+            }
             String key = (String)item.getTag();
             TextView value = (TextView)item.getChildAt(1);
+            value.setVisibility(compact ? View.GONE : View.VISIBLE);
             String text = keyValue(key);
+            boolean auto = false;
+            if( pro && !key.equals("EV") ) {
+                String live = options.liveLabel(Options.Kind.valueOf(key));
+                if( live != null ) {
+                    text = "A " + live;
+                    auto = true;
+                }
+            }
             if( !text.contentEquals(value.getText()) )
                 value.setText(text);
             boolean isActive = active != null && active.name().equals(key);
             boolean disabled = key.equals("EV") && evLocked;
-            value.setTextColor(isActive ? colorAccent : disabled ? colorInk3 : colorInk);
+            value.setTextColor(isActive ? colorAccent : disabled || auto ? colorInk2 : colorInk);
             ((TextView)item.getChildAt(0)).setTextColor(isActive ? colorAccent : colorInk2);
         }
     }
@@ -834,6 +853,9 @@ public class KameraUI {
     }
 
     // ---- Pro cetveli ----
+
+    private static final int PRO_TABS_H = 28;   // dp
+    private static final int PRO_RULER_H = 56;  // dp: 48 cetvel + 8 boşluk
 
     private void hideRuler() {
         if( ruler != null )

@@ -169,22 +169,24 @@ public class RulerView extends View {
         tick.setStrokeWidth(2 * dp);
         canvas.drawLine(cx, 0, cx, h, tick);
 
-        // sıfırla (dairesel ok)
+        // sıfırla: dairesel ok, ok ucu sol üstte sola bakar
         boolean atReset = Math.round(pos) == resetIndex;
-        icon.setColor(atReset ? cInk3 : cInk);
+        int c = atReset ? cInk3 : cInk;
+        icon.setColor(c);
         float icx = w - resetWidth() / 2f - 4 * dp, icy = h / 2f, ir = 8 * dp;
         rect.set(icx - ir, icy - ir, icx + ir, icy + ir);
-        canvas.drawArc(rect, -60, 300, false, icon);
-        // ok ucu, yayın başında (saat 2 yönü)
-        float ax = (float)(icx + ir * Math.cos(Math.toRadians(-60)));
-        float ay = (float)(icy + ir * Math.sin(Math.toRadians(-60)));
+        canvas.drawArc(rect, -120, 290, false, icon);
+        double a = Math.toRadians(-120);
+        float px = (float)(icx + ir * Math.cos(a)), py = (float)(icy + ir * Math.sin(a));
+        float dx = (float)Math.sin(a), dy = (float)-Math.cos(a);   // geri yön
+        float nx = -dy, ny = dx;
         arrow.reset();
-        arrow.moveTo(ax - 5 * dp, ay - 1 * dp);
-        arrow.lineTo(ax, ay);
-        arrow.lineTo(ax + 1 * dp, ay - 5 * dp);
-        canvas.drawPath(arrow, icon);
-        fill.setColor(atReset ? cInk3 : cInk);
-        canvas.drawCircle(icx, icy, 1.6f * dp, fill);
+        arrow.moveTo(px + dx * 4 * dp, py + dy * 4 * dp);
+        arrow.lineTo(px - dx * 1.5f * dp + nx * 4 * dp, py - dy * 1.5f * dp + ny * 4 * dp);
+        arrow.lineTo(px - dx * 1.5f * dp - nx * 4 * dp, py - dy * 1.5f * dp - ny * 4 * dp);
+        arrow.close();
+        fill.setColor(c);
+        canvas.drawPath(arrow, fill);
     }
 
     @Override

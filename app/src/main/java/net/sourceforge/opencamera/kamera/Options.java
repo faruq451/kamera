@@ -738,6 +738,8 @@ final class Options {
             String s = Math.abs(m - Math.round(m)) < 0.01f ? String.valueOf(Math.round(m)) : String.format(Locale.US, "%.1f", m).replace('.', ',');
             return s + " m";
         }
+        if( m >= 10f )
+            return Math.round(m) + " m";
         return Math.round(m * 100) + " cm";
     }
 
@@ -862,6 +864,34 @@ final class Options {
             case SHUTTER: applyShutter(value); break;
             case WB: applyWhiteBalance(value); break;
             case FOCUS: applyFocus(value); break;
+        }
+    }
+
+    /** Pro: ayar otomatikteyken kameranın o an kullandığı değer (yoksa null). */
+    String liveLabel(Kind kind) {
+        Preview p = preview();
+        CameraController cc = p.getCameraController();
+        if( cc == null )
+            return null;
+        switch( kind ) {
+            case ISO:
+                return isoAuto() && cc.captureResultHasIso() ? String.valueOf(cc.captureResultIso()) : null;
+            case SHUTTER:
+                return isoAuto() && cc.captureResultHasExposureTime() ? formatShutter(cc.captureResultExposureTime()) : null;
+            case WB:
+                if( CameraController.WHITE_BALANCE_DEFAULT.equals(main.getApplicationInterface().getWhiteBalancePref())
+                        && cc.captureResultHasWhiteBalanceTemperature() )
+                    return (Math.round(cc.captureResultWhiteBalanceTemperature() / 100f) * 100) + "K";
+                return null;
+            case FOCUS: {
+                String f = p.getCurrentFocusValue();
+                if( f == null || FOCUS_MANUAL.equals(f) || !cc.captureResultHasFocusDistance() )
+                    return null;
+                float d = cc.captureResultFocusDistance();
+                return d <= 0.01f ? "\u221e" : metresLabel(1f / d);
+            }
+            default:
+                return null;
         }
     }
 
