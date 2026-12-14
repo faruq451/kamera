@@ -293,6 +293,9 @@ public class SettingsScreen {
                     else if( inPhoto && !on && pm.equals("preference_photo_mode_noise_reduction") )
                         putString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_std");
                 });
+        switchRow(card, "Hızlı işleme (GPU)", "Akıllı fotoğrafın son adımını ekran kartında yapar. Kapalıyken işlemci kullanılır (daha yavaş).",
+                () -> sp.getBoolean(GpuBrighten.PREF, true),
+                on -> putBoolean(GpuBrighten.PREF, on));
         switchRow(card, "Ön kamerayı aynala", "Selfie, ekranda gördüğün gibi kaydedilir.",
                 () -> "preference_front_camera_mirror_photo".equals(sp.getString(PreferenceKeys.FrontCameraMirrorKey, "preference_front_camera_mirror_no")),
                 on -> putString(PreferenceKeys.FrontCameraMirrorKey, on ? "preference_front_camera_mirror_photo" : "preference_front_camera_mirror_no"));

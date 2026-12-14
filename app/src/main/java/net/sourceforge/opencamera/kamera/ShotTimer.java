@@ -47,6 +47,7 @@ public final class ShotTimer {
             stages.clear();
         }
         note = "";
+        extra = "";
     }
 
     public static void captured(int n) {
@@ -95,6 +96,13 @@ public final class ShotTimer {
         }
     }
 
+    private static volatile String extra = "";
+
+    public static void extra(String e) {
+        if( press != 0 )
+            extra = e;
+    }
+
     public static void note(String n) {
         if( press != 0 )
             note = n;
@@ -137,6 +145,8 @@ public final class ShotTimer {
                 sb.append("\n");
             }
         }
+        if( !extra.isEmpty() )
+            sb.append(extra).append("\n");
         sb.append("\n");
         press = 0;
         final String entry = sb.toString();

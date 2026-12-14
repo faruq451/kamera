@@ -1,4 +1,5 @@
-Akıllı fotoğraf: küçük resim hemen.
-- Deklanşöre basınca köşedeki küçük resim ilk kareden hemen güncelleniyor (iPhone gibi)
-- Asıl fotoğraf arka planda birleştirilip kaydedilince küçük resim onunla değişiyor
-- Çekim kaydında "küçük resim" süresi de yazıyor
+Akıllı fotoğraf: GPU ile hızlı işleme.
+- Birleştirmenin en yavaş adımı (gürültü süzgeci + parlaklık) artık ekran kartında yapılıyor
+- Hesap aynı; GPU kullanılamazsa otomatik olarak eski yönteme dönülür
+- Ayarlar → Fotoğraf → "Hızlı işleme (GPU)" ile kapatılıp karşılaştırılabilir
+- Çekim kaydında GPU mu işlemci mi kullanıldığı yazıyor
