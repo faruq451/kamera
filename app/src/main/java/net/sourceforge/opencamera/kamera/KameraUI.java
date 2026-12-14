@@ -1911,7 +1911,7 @@ public class KameraUI {
     private final List<Float> dialRatios = new ArrayList<>();
     private final Runnable hideDial = this::hideZoomDial;
     private final Runnable zoomLongPress = () -> {
-        if( !dragging )
+        if( !this.dragging )
             showZoomDial();
     };
 
