@@ -39,7 +39,7 @@ jobs:
 
       # Telefondan kolay indirme: her derlemede "son-surum" sürümü yenilenir,
       # APK https://github.com/<repo>/releases/tag/son-surum adresinde durur.
-      - name: "son-surum" sürümünü güncelle
+      - name: son-surum sürümünü güncelle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
