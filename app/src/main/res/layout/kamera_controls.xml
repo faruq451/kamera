@@ -54,6 +54,16 @@
                     android:textColor="@color/k_ink"
                     android:textSize="@dimen/k_text_value"
                     android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/k_smart"
+                    android:layout_width="@dimen/k_size_touch"
+                    android:layout_height="@dimen/k_size_touch"
+                    android:background="@null"
+                    android:contentDescription="@string/k_smart"
+                    android:scaleType="center"
+                    android:src="@drawable/k_ic_smart"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <TextView

@@ -2967,13 +2967,6 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         drawPreview.clearContinuousFocusMove();
     }
 
-    private volatile boolean kameraQuickThumbShown;
-
-    /** Kamera: fotoğraf hâlâ işleniyor/kaydediliyor mu (galeri açılmadan beklemek için). */
-    public boolean kameraPhotoPending() {
-        return kameraQuickThumbShown || imageSaver.getNRealImagesToSave() > 0;
-    }
-
     /** Kamera: çok kareli çekimde ilk kareden küçük resmi hemen göster (iPhone gibi); asıl fotoğraf arka planda
      *  birleştirilip kaydedilince küçük resim onunla değişir. */
     private void kameraQuickThumbnail(final byte [] data) {
@@ -3003,9 +2996,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
                 }
                 final Bitmap thumb_f = thumb;
                 main_activity.runOnUiThread(() -> {
-                    kameraQuickThumbShown = true;
-                    main_activity.updateGalleryIcon(thumb_f);
-                    drawPreview.updateThumbnail(thumb_f, false, true);
+                    // galeri küçük resmine değil, arkasındaki "işleniyor" kart yığınına
+                    if( main_activity.getKameraUI() != null )
+                        main_activity.getKameraUI().addPendingCard(thumb_f);
+                    else
+                        thumb_f.recycle();
                     net.sourceforge.opencamera.kamera.ShotTimer.quickThumb();
                 });
             }
@@ -3018,15 +3013,12 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     void updateThumbnail(Bitmap thumbnail, boolean is_video) {
         if( MyDebug.LOG )
             Log.d(TAG, "updateThumbnail");
+        // Kamera: işlenen fotoğrafın kartı varsa o kart galeriye kayar; ekrandaki büyük animasyon yapılmaz
+        boolean had_card = !is_video && main_activity.getKameraUI() != null && main_activity.getKameraUI().pendingCardCount() > 0;
+        if( had_card )
+            main_activity.getKameraUI().onPhotoSaving();
         main_activity.updateGalleryIcon(thumbnail);
-        // Kamera: hızlı küçük resim zaten gösterildiyse ikinci kez animasyon yapma
-        boolean animate = is_video || !kameraQuickThumbShown;
-        if( !is_video ) {
-            kameraQuickThumbShown = false;
-            if( main_activity.getKameraUI() != null )
-                main_activity.getKameraUI().onPhotoSaved();
-        }
-        drawPreview.updateThumbnail(thumbnail, is_video, animate);
+        drawPreview.updateThumbnail(thumbnail, is_video, !had_card);
         if( !is_video )
             net.sourceforge.opencamera.kamera.ShotTimer.saved(main_activity);
         if( !is_video && this.getPausePreviewPref() && main_activity.getPreview().isPreviewPaused() ) {

@@ -2323,6 +2323,7 @@ public class HDRProcessor {
         if( !k_gpu ) {
             JavaImageFunctionsHDR.AvgBrightenApplyFunction function = new JavaImageFunctionsHDR.AvgBrightenApplyFunction(pixels_in_rgbf, width, height, gain, gamma, low_x, mid_x, max_brightness, median_filter_strength, black_level);
             JavaImageProcessing.applyFunction(function, null, output_bitmap, 0, 0, width, height);
+            net.sourceforge.opencamera.kamera.GpuBrighten.desaturate(output_bitmap, net.sourceforge.opencamera.kamera.GpuBrighten.saturation);
         }
         net.sourceforge.opencamera.kamera.ShotTimer.stage(k_gpu ? "p:süzgeç+parlaklık (GPU)" : "p:süzgeç+parlaklık (işlemci)", System.currentTimeMillis() - k_t);
         if( !k_gpu && net.sourceforge.opencamera.kamera.GpuBrighten.lastError != null )

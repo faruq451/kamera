@@ -81,6 +81,7 @@ public class KameraUI {
     private LinearLayout zoomRow;
     private ImageButton flash;
     private TextView timer;
+    private ImageButton smart;
     private TextView mp;
     private ImageButton menu;
     private View evHandle;
@@ -194,6 +195,7 @@ public class KameraUI {
         zoomRow = root.findViewById(R.id.k_zoom_row);
         flash = root.findViewById(R.id.k_flash);
         timer = root.findViewById(R.id.k_timer);
+        smart = root.findViewById(R.id.k_smart);
         mp = root.findViewById(R.id.k_mp);
         menu = root.findViewById(R.id.k_menu);
         flip = root.findViewById(R.id.k_flip);
@@ -232,6 +234,7 @@ public class KameraUI {
         });
         flash.setOnClickListener(v -> toggleTop(Options.Kind.FLASH));
         timer.setOnClickListener(v -> toggleTop(Options.Kind.TIMER));
+        smart.setOnClickListener(v -> toggleSmart());
         ratio.setOnClickListener(v -> toggleTop(main.getPreview().isVideo() ? Options.Kind.VIDEO_RES : Options.Kind.RATIO));
         mp.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
@@ -243,16 +246,8 @@ public class KameraUI {
             closeAll();
             main.clickedSwitchCamera(null);
         });
-        thumb.setOnClickListener(v -> {
-            if( main.getApplicationInterface().kameraPhotoPending() && !openGalleryWhenSaved ) {
-                // son fotoğraf daha kaydedilmedi: hazır olunca galeriyi aç (yoksa bir önceki açılır)
-                openGalleryWhenSaved = true;
-                android.widget.Toast.makeText(main, "Fotoğraf hazırlanıyor…", android.widget.Toast.LENGTH_SHORT).show();
-                return;
-            }
-            openGalleryWhenSaved = false; // ikinci dokunuş: beklemeden aç
-            main.clickedGallery(null);
-        });
+        // küçük resim her zaman kaydedilmiş son fotoğrafı gösterir; işlenenler arkasında kart olarak bekler
+        thumb.setOnClickListener(v -> main.clickedGallery(null));
         zoomRow.setOnTouchListener(this::onZoomTouch);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -317,8 +312,10 @@ public class KameraUI {
         handler.removeCallbacks(tick);
         if( orientationListener != null )
             orientationListener.disable();
-        if( root != null )
+        if( root != null ) {
             closeAll();
+            clearPendingCards();
+        }
     }
 
     /** Çekim kaydı için: hangi kamera, hangi mod, akıllı fotoğraf, sahne değerleri. */
@@ -364,19 +361,119 @@ public class KameraUI {
         return sb.toString();
     }
 
-    private boolean openGalleryWhenSaved;
+    // ---- işlenen fotoğraflar: galeri küçük resminin arkasında kart yığını ----
 
-    /** Son fotoğraf kaydedilip küçük resim güncellenince (ana iş parçacığında). */
-    public void onPhotoSaved() {
-        if( !openGalleryWhenSaved )
+    /** En eskisi başta; her kart bir öncekinin arkasında, biraz yukarıda ve küçük durur. */
+    private final List<ImageView> pendingCards = new ArrayList<>();
+    private boolean popOnNextThumb;
+    private static final int MAX_VISIBLE_CARDS = 3;
+
+    public int pendingCardCount() {
+        return pendingCards.size();
+    }
+
+    /** Çok kareli çekimin ilk karesinden yapılan küçük resim: büyükten küçülerek yığının en arkasına girer. */
+    public void addPendingCard(Bitmap bitmap) {
+        if( thumb == null || !(thumb.getParent() instanceof ViewGroup) ) {
+            bitmap.recycle();
             return;
-        openGalleryWhenSaved = false;
-        handler.postDelayed(() -> {
-            if( !main.getApplicationInterface().kameraPhotoPending() )
-                main.clickedGallery(null);
-            else
-                openGalleryWhenSaved = true;
-        }, 200);
+        }
+        ViewGroup row = (ViewGroup)thumb.getParent();
+        row.setClipChildren(false);
+        if( row.getParent() instanceof ViewGroup )
+            ((ViewGroup)row.getParent()).setClipChildren(false);
+        ImageView card = new ImageView(main);
+        card.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        card.setBackgroundResource(R.drawable.k_bg_thumb);
+        card.setClipToOutline(true);
+        card.setImageBitmap(bitmap);
+        card.setLayoutParams(new android.widget.FrameLayout.LayoutParams((android.widget.FrameLayout.LayoutParams)thumb.getLayoutParams()));
+        card.setRotation(uiRotationDegrees());
+        card.setVisibility(thumb.getVisibility());
+        row.addView(card, 0); // en arkaya
+        pendingCards.add(card);
+        int depth = pendingCards.size();
+        card.setScaleX(1.6f);
+        card.setScaleY(1.6f);
+        card.setTranslationY(-dp(96));
+        card.setAlpha(0f);
+        card.animate().scaleX(cardScale(depth)).scaleY(cardScale(depth)).translationY(cardOffset(depth))
+                .alpha(cardAlpha(depth)).setInterpolator(easing).setDuration(220).start();
+    }
+
+    /** Fotoğraf kaydedilince MyApplicationInterface çağırır; hemen ardından gelen küçük resim yığından düşer. */
+    public void onPhotoSaving() {
+        popOnNextThumb = !pendingCards.isEmpty();
+    }
+
+    /** En eski kart aşağı kayıp galerinin içine girer; diğerleri bir sıra öne gelir. */
+    private void popPendingCard() {
+        if( pendingCards.isEmpty() )
+            return;
+        final ImageView card = pendingCards.remove(0);
+        card.bringToFront();
+        card.animate().cancel();
+        card.animate().scaleX(1f).scaleY(1f).translationY(0f).alpha(1f).setInterpolator(easing).setDuration(220)
+                .withEndAction(() -> removeCard(card)).start();
+        for(int i = 0; i < pendingCards.size(); i++) {
+            int depth = i + 1;
+            pendingCards.get(i).animate().scaleX(cardScale(depth)).scaleY(cardScale(depth)).translationY(cardOffset(depth))
+                    .alpha(cardAlpha(depth)).setInterpolator(easing).setDuration(220).start();
+        }
+    }
+
+    private void removeCard(ImageView card) {
+        if( card.getParent() instanceof ViewGroup )
+            ((ViewGroup)card.getParent()).removeView(card);
+        android.graphics.drawable.Drawable d = card.getDrawable();
+        card.setImageDrawable(null);
+        if( d instanceof android.graphics.drawable.BitmapDrawable ) {
+            Bitmap b = ((android.graphics.drawable.BitmapDrawable)d).getBitmap();
+            if( b != null && !b.isRecycled() )
+                b.recycle();
+        }
+    }
+
+    private long cardsStaleSince;
+
+    /** Güvenlik: kaydedilecek fotoğraf kalmadığı hâlde kart kaldıysa (ör. birleştirme hata verdi) yığını boşalt. */
+    private void checkStaleCards(Preview preview) {
+        if( pendingCards.isEmpty() || preview.isTakingPhoto() || main.getApplicationInterface().getImageSaver().getNRealImagesToSave() > 0 ) {
+            cardsStaleSince = 0;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if( cardsStaleSince == 0 )
+            cardsStaleSince = now;
+        else if( now - cardsStaleSince > 2000 ) {
+            cardsStaleSince = 0;
+            while( !pendingCards.isEmpty() )
+                popPendingCard();
+        }
+    }
+
+    private void clearPendingCards() {
+        for(ImageView card : pendingCards) {
+            card.animate().cancel();
+            removeCard(card);
+        }
+        pendingCards.clear();
+        popOnNextThumb = false;
+    }
+
+    private static float cardScale(int depth) {
+        return 1f - 0.1f * Math.min(depth, MAX_VISIBLE_CARDS);
+    }
+
+    /** Kartın üst kenarı galeri küçük resminin üstünden depth × 5dp görünsün. */
+    private float cardOffset(int depth) {
+        int d = Math.min(depth, MAX_VISIBLE_CARDS);
+        float size = thumb.getLayoutParams().height;
+        return -(d * dp(5) + size * (1f - cardScale(depth)) / 2f);
+    }
+
+    private static float cardAlpha(int depth) {
+        return depth > MAX_VISIBLE_CARDS ? 0f : 1f;
     }
 
     public View getThumbnailView() {
@@ -387,6 +484,34 @@ public class KameraUI {
     public void setThumbnail(Bitmap bitmap) {
         if( thumb != null )
             thumb.setImageBitmap(bitmap);
+        if( popOnNextThumb ) {
+            popOnNextThumb = false;
+            popPendingCard();
+        }
+    }
+
+    // ---- akıllı fotoğraf düğmesi ----
+
+    private void toggleSmart() {
+        boolean on = !modes.smartOn();
+        try {
+            if( !modes.setSmart(on) )
+                return;
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "smart toggle failed", e);
+            return;
+        }
+        smart.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        refreshSmart(modes.current());
+        android.widget.Toast.makeText(main, on ? "Akıllı fotoğraf açık" : "Akıllı fotoğraf kapalı · hızlı çekim", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void refreshSmart(Modes.Mode mode) {
+        boolean show = mode == Modes.Mode.PHOTO && modes.smartAvailable();
+        smart.setVisibility(show ? View.VISIBLE : View.GONE);
+        if( show )
+            smart.setImageTintList(ColorStateList.valueOf(modes.smartOn() ? colorAccent : colorInk));
     }
 
     // ---- durum güncelleme ----
@@ -429,6 +554,8 @@ public class KameraUI {
         topRight.setVisibility(normal);
         modeBar.setVisibility(normal);
         thumb.setVisibility(normal);
+        for(ImageView card : pendingCards)
+            card.setVisibility(normal);
         flip.setVisibility(normal);
         rec.setVisibility(recording ? View.VISIBLE : View.GONE);
         if( recording )
@@ -445,6 +572,7 @@ public class KameraUI {
         }
         if( !recording ) {
             refreshFlash();
+            refreshSmart(mode);
             refreshMp(mode);
         }
         if( video && !recording )
@@ -453,6 +581,7 @@ public class KameraUI {
         refreshBottomRow(mode);
         refreshZoom(preview, recording);
         backCallback.setEnabled(anythingOpen());
+        checkStaleCards(preview);
     }
 
     private void refreshFlash() {
@@ -1664,9 +1793,11 @@ public class KameraUI {
 
     private void applyUiRotation() {
         float target = uiRotationDegrees();
-        View[] views = {flash, timer, ratio, mp, menu, thumb, flip, rec};
+        View[] views = {flash, timer, smart, ratio, mp, menu, thumb, flip, rec};
         for(View view : views)
             rotateTo(view, target);
+        for(View card : pendingCards)
+            rotateTo(card, target);
         for(int i = 0; i < zoomRow.getChildCount(); i++)
             rotateTo(zoomRow.getChildAt(i), target);
     }

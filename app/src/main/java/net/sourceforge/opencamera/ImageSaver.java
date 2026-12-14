@@ -1463,6 +1463,8 @@ public class ImageSaver extends Thread {
                     }
 
                     this_time_s = System.currentTimeMillis();
+                    // Kamera: ön kamerada renkler fazla canlı çıkıyordu; doygunluğu biraz kıs (arka kamera aynı kalır)
+                    net.sourceforge.opencamera.kamera.GpuBrighten.saturation = request.is_front_facing ? 0.88f : 1.0f;
                     nr_bitmap = hdrProcessor.avgBrighten(avg_data, width, height, request.iso, request.exposure_time);
                     net.sourceforge.opencamera.kamera.ShotTimer.stage("parlaklık", System.currentTimeMillis() - this_time_s);
                     if( MyDebug.LOG ) {

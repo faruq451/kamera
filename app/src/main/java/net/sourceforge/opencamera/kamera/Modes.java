@@ -152,6 +152,20 @@ final class Modes {
         return prefs().getBoolean(PREF_SMART, true);
     }
 
+    /** Fotoğraf modunda akıllı (çok kareli) çekim kullanılabiliyor mu (HDR kapalı, telefon destekliyor). */
+    boolean smartAvailable() {
+        return current() == Mode.PHOTO && !prefs().getBoolean(PREF_HDR, false) && main.supportsNoiseReduction();
+    }
+
+    /** Üst çubuktaki düğme: akıllı çekimi aç/kapat ve hemen uygula. */
+    boolean setSmart(boolean on) {
+        if( busy() || current() != Mode.PHOTO )
+            return false;
+        prefs().edit().putBoolean(PREF_SMART, on).apply();
+        syncPhotoMode();
+        return true;
+    }
+
     /** Açılışta (kamera açılmadan önce) çağrılır: gece modu için uzun pozlamalı birleştirme. */
     void syncNrMode() {
         main.getApplicationInterface().setNRMode(prefs().getBoolean(PREF_NIGHT, false) ? NR_LOW_LIGHT : NR_NORMAL);

@@ -39,6 +39,30 @@ public final class GpuBrighten {
     /** Son hata (kayıtta göstermek için). */
     public static volatile String lastError = null;
 
+    /** Kamera: renk doygunluğu çarpanı (1 = değişmez). Birleştirmeden önce ImageSaver ayarlar; ön kamerada biraz kısılır. */
+    public static volatile float saturation = 1.0f;
+
+    /** İşlemci yolu için aynı doygunluk ayarı (GPU kullanılamadığında). */
+    public static void desaturate(Bitmap bm, float sat) {
+        if( sat == 1.0f )
+            return;
+        int w = bm.getWidth(), h = bm.getHeight();
+        int [] row = new int[w];
+        for(int y = 0; y < h; y++) {
+            bm.getPixels(row, 0, w, 0, y, w, 1);
+            for(int x = 0; x < w; x++) {
+                int c = row[x];
+                float r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+                float yl = 0.299f * r + 0.587f * g + 0.114f * b;
+                int nr = Math.max(0, Math.min(255, (int)(yl + sat * (r - yl) + 0.5f)));
+                int ng = Math.max(0, Math.min(255, (int)(yl + sat * (g - yl) + 0.5f)));
+                int nb = Math.max(0, Math.min(255, (int)(yl + sat * (b - yl) + 0.5f)));
+                row[x] = (c & 0xff000000) | (nr << 16) | (ng << 8) | nb;
+            }
+            bm.setPixels(row, 0, w, 0, y, w, 1);
+        }
+    }
+
     private static final String SHADER =
             "#version 310 es\n" +
             "precision highp float;\n" +
@@ -59,6 +83,7 @@ public final class GpuBrighten {
             "uniform float u_gain_A;\n" +
             "uniform float u_gain_B;\n" +
             "uniform float u_lut[256];\n" +
+            "uniform float u_sat;\n" +
             "vec3 px(int x, int y) {\n" +
             "    int i = ((y - u_in_y0) * u_width + x) * 3;\n" +
             "    return vec3(pin[i], pin[i + 1], pin[i + 2]);\n" +
@@ -182,6 +207,10 @@ public final class GpuBrighten {
             "        float gamma_scale = u_lut[int(value + 0.5)];\n" +
             "        fr *= gamma_scale; fg *= gamma_scale; fb *= gamma_scale;\n" +
             "    }\n" +
+            "    if( u_sat != 1.0 ) {\n" +
+            "        float yl = 0.299 * fr + 0.587 * fg + 0.114 * fb;\n" +
+            "        fr = yl + u_sat * (fr - yl); fg = yl + u_sat * (fg - yl); fb = yl + u_sat * (fb - yl);\n" +
+            "    }\n" +
             "    int r = clamp(int(fr + 0.5), 0, 255);\n" +
             "    int g = clamp(int(fg + 0.5), 0, 255);\n" +
             "    int b = clamp(int(fb + 0.5), 0, 255);\n" +
@@ -270,6 +299,7 @@ public final class GpuBrighten {
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_gain_A"), gain_A);
             GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_gain_B"), gain_B);
             GLES20.glUniform1fv(GLES20.glGetUniformLocation(program, "u_lut"), 256, lut, 0);
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "u_sat"), saturation);
             int locInY0 = GLES20.glGetUniformLocation(program, "u_in_y0");
             int locOutY0 = GLES20.glGetUniformLocation(program, "u_out_y0");
             int locOutH = GLES20.glGetUniformLocation(program, "u_out_h");
