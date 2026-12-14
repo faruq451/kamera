@@ -1,5 +1,5 @@
-Üst çubuk düzenlendi, diğer ayarlar menüsü yukarıdan iner.
-- Üst çubuktaki tüm simgeler aynı boyda ve eşit aralıklı tek sırada; oran, çözünürlük ve zamanlayıcı süresi de simge gibi küçük çerçeveli kutu
-- Önizlemede yukarıdan aşağı kaydırınca diğer ayarlar menüsü (HDR, ızgara, ses, ayarlar) üstten açılır; aşağıdan yukarı kaydırınca kapanır
-- Aşağıdan çıkan, üst simgelerin aynısı olan kutu kaldırıldı
-- Üstte bir şey açıkken altta Pro satırı görünmez; aynı anda iki taraf açık olmaz
+Tek el kullanımı: üst çubuk simgeleri aşağı iner.
+- Önizlemede aşağı kaydırınca üst çubuktaki simgeler alta, deklanşörün üstüne iner; üstte görünmez. Yukarı kaydırınca (ya da önizlemeye dokununca) geri çıkar
+- Alttayken flaş, süre, oran gibi seçenekler de altta açılır
+- Üç çizgi yerine ˅ simgesi: basınca bir kat daha açılır, ek ayarlar (HDR, ızgara, ses, ayarlar) üst sıranın sütunlarına hizalı simgeler olarak görünür. Altta da aynı ˅ ile açılır
+- Aynı anda tek taraf açık olur

@@ -81,6 +81,7 @@ public class KameraUI {
     private ImageButton flash;
     private ImageButton timer;
     private ImageButton smart;
+    private LinearLayout hand;
     private ImageButton mp;
     private ImageButton menu;
     private View evHandle;
@@ -122,7 +123,6 @@ public class KameraUI {
     private Lenses lenses;
     private float pendingZoom = 0; // lens değişince yeni kamerada uygulanacak zoom
     private String zoomStopsKey = "";
-    private String lastFlashValue = "";
 
     // açık olan şeritler
     private Options.Kind topKind;      // üst şeritte açık ayar
@@ -228,16 +228,13 @@ public class KameraUI {
             closeAll();
             main.clickedTakePhoto(null);
         });
-        flash.setOnClickListener(v -> toggleTop(Options.Kind.FLASH));
-        timer.setOnClickListener(v -> toggleTop(Options.Kind.TIMER));
-        smart.setOnClickListener(v -> toggleSmart());
-        ratio.setOnClickListener(v -> toggleTop(main.getPreview().isVideo() ? Options.Kind.VIDEO_RES : Options.Kind.RATIO));
-        mp.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-            closeAll();
-            toggleHighRes();
-        });
-        menu.setOnClickListener(v -> toggleMenu());
+        flash.setOnClickListener(v -> onKey(T_FLASH, false));
+        timer.setOnClickListener(v -> onKey(T_TIMER, false));
+        smart.setOnClickListener(v -> onKey(T_SMART, false));
+        ratio.setOnClickListener(v -> onKey(T_RATIO, false));
+        mp.setOnClickListener(v -> onKey(T_MP, false));
+        menu.setOnClickListener(v -> onKey(T_MORE, false));
+        hand = root.findViewById(R.id.k_hand);
         flip.setOnClickListener(v -> {
             closeAll();
             main.clickedSwitchCamera(null);
@@ -498,16 +495,8 @@ public class KameraUI {
             MyDebug.logStackTrace(TAG, "smart toggle failed", e);
             return;
         }
-        smart.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-        refreshSmart(modes.current());
+        refreshKeysSafe();
         android.widget.Toast.makeText(main, on ? "Akıllı fotoğraf açık" : "Akıllı fotoğraf kapalı · hızlı çekim", android.widget.Toast.LENGTH_SHORT).show();
-    }
-
-    private void refreshSmart(Modes.Mode mode) {
-        boolean show = mode == Modes.Mode.PHOTO && modes.smartAvailable();
-        smart.setVisibility(show ? View.VISIBLE : View.GONE);
-        if( show )
-            smart.setImageTintList(ColorStateList.valueOf(modes.smartOn() ? colorAccent : colorInk));
     }
 
     // ---- durum güncelleme ----
@@ -546,7 +535,8 @@ public class KameraUI {
 
         // kayıt sırasında sadece kayıt süresi ve deklanşör kalır
         int normal = recording ? View.INVISIBLE : View.VISIBLE;
-        topLeft.setVisibility(normal);
+        if( !handOpen )
+            topLeft.setVisibility(normal);
         modeBar.setVisibility(normal);
         thumb.setVisibility(normal);
         for(ImageView card : pendingCards)
@@ -556,117 +546,302 @@ public class KameraUI {
         if( recording )
             recTime.setText(formatDuration(preview.getVideoTime(false)));
 
-        if( !recording ) {
-            refreshTimer(mode);
+        if( !recording )
             refreshModes(mode);
-        }
         if( preview.getCameraController() == null ) {
             // kamera yeniden açılıyor: son görünüm kalsın, hazır olunca güncellenir
             backCallback.setEnabled(anythingOpen());
             return;
         }
-        if( !recording ) {
-            refreshFlash();
-            refreshSmart(mode);
-            refreshMp(mode);
-        }
         if( video && !recording )
             options.fixVideoResOnce();
-        refreshRatio(preview, video, mode, recording);
+        if( !recording )
+            refreshKeys(mode);
         refreshBottomRow(mode);
         refreshZoom(preview, recording);
         backCallback.setEnabled(anythingOpen());
         checkStaleCards(preview);
     }
 
-    private void refreshFlash() {
-        Preview preview = main.getPreview();
-        String value = preview.supportsFlash() ? preview.getCurrentFlashValue() : null;
-        if( value == null || options.flash() == null ) {
-            flash.setVisibility(View.GONE);
-            lastFlashValue = "";
-            return;
-        }
-        flash.setVisibility(View.VISIBLE);
-        if( value.equals(lastFlashValue) )
-            return;
-        lastFlashValue = value;
-        int icon;
-        boolean on;
-        switch( value ) {
-            case "flash_auto":
-            case "flash_frontscreen_auto":
-                icon = R.drawable.k_ic_flash_auto;
-                on = false;
-                break;
-            case "flash_on":
-            case "flash_red_eye":
-            case "flash_frontscreen_on":
-                icon = R.drawable.k_ic_flash_on;
-                on = true;
-                break;
-            case "flash_torch":
-            case "flash_frontscreen_torch":
-                icon = R.drawable.k_ic_flash_torch;
-                on = true;
-                break;
-            default:
-                icon = R.drawable.k_ic_flash_off;
-                on = false;
-                break;
-        }
-        flash.setImageResource(icon);
-        flash.setImageTintList(ColorStateList.valueOf(on ? colorAccent : colorInk));
-    }
+    // ---- üst çubuk simgeleri (aynı simgeler tek el panelinde ve ek ayarlar sırasında da) ----
 
-    private void refreshTimer(Modes.Mode mode) {
-        boolean show = mode != Modes.Mode.PANORAMA;
-        timer.setVisibility(show ? View.VISIBLE : View.GONE);
-        if( !show )
-            return;
-        String v = options.timerValue();
-        boolean on = !v.equals("0");
-        String text = "";
-        if( on ) {
-            String label = Options.secondsLabel(v); // "3 sn" -> "3s"
-            text = (label.endsWith(" sn") ? label.substring(0, label.length() - 3) : label) + "s";
-        }
-        String key = on ? text : "";
-        if( key.equals(timerShown) )
-            return;
-        timerShown = key;
-        if( on ) {
-            timer.setImageTintList(null);
-            timer.setImageDrawable(new BadgeDrawable(text, colorAccent, density()));
-        }
-        else {
-            timer.setImageResource(R.drawable.k_ic_timer);
-            timer.setImageTintList(ColorStateList.valueOf(colorInk));
-        }
-    }
+    private static final String T_FLASH = "T_FLASH";
+    private static final String T_TIMER = "T_TIMER";
+    private static final String T_SMART = "T_SMART";
+    private static final String T_RATIO = "T_RATIO";
+    private static final String T_MP = "T_MP";
+    private static final String T_MORE = "T_MORE";
+    private static final String T_HDR = "T_HDR";
+    private static final String T_GRID = "T_GRID";
+    private static final String T_SOUND = "T_SOUND";
+    private static final String T_SETTINGS = "T_SETTINGS";
+    private static final String[] MAIN_KEYS = {T_FLASH, T_TIMER, T_SMART, T_RATIO, T_MP, T_MORE};
+    private static final String[] EXTRA_KEYS = {T_HDR, T_GRID, T_SOUND, T_SETTINGS};
 
-    private String timerShown;
-    private String mpShown;
-    private String ratioShown;
+    /** Bir simgenin son çizilen durumu (her 200 ms'de yeniden çizmemek için). */
+    private final java.util.Map<ImageButton, String> shownKey = new java.util.HashMap<>();
+    /** Kodla oluşturulan simgeler (döndürme için). */
+    private final List<ImageButton> extraCells = new ArrayList<>();
 
     private float density() {
         return main.getResources().getDisplayMetrics().density;
     }
 
-    /** Yüksek çözünürlük düğmesi: sadece telefon sunuyorsa; açıkken sarı. */
-    private void refreshMp(Modes.Mode mode) {
-        String label = null;
-        if( mode == Modes.Mode.PHOTO || mode == Modes.Mode.PRO )
-            label = options.highResLabel();
-        mp.setVisibility(label != null ? View.VISIBLE : View.GONE);
-        if( label == null )
+    private String ratioLabel(Modes.Mode mode) {
+        if( mode == Modes.Mode.PANORAMA )
+            return "";
+        try {
+            return main.getPreview().isVideo() ? options.valueLabel(Options.Kind.VIDEO_RES) : options.currentRatio();
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "ratio failed", e);
+            return "";
+        }
+    }
+
+    private boolean keyAvailable(String key, Modes.Mode mode) {
+        Preview p = main.getPreview();
+        switch( key ) {
+            case T_FLASH: return p.supportsFlash() && p.getCurrentFlashValue() != null && options.flash() != null;
+            case T_TIMER: return mode != Modes.Mode.PANORAMA;
+            case T_SMART: return modes.smartAvailable();
+            case T_RATIO: return !ratioLabel(mode).isEmpty();
+            case T_MP: return (mode == Modes.Mode.PHOTO || mode == Modes.Mode.PRO) && options.highResLabel() != null;
+            case T_HDR: return mode == Modes.Mode.PHOTO && modes.hdrAvailable();
+            default: return true;
+        }
+    }
+
+    /** Simgeyi durumuna göre çizer: çizgi simge (beyaz/sarı) ya da çerçeveli kısa yazı ("4:3", "3s", "HDR"). */
+    private void bindKey(ImageButton b, String key, Modes.Mode mode, boolean inHand) {
+        boolean show = keyAvailable(key, mode);
+        int vis = show ? View.VISIBLE : View.GONE;
+        if( b.getVisibility() != vis )
+            b.setVisibility(vis);
+        if( !show )
             return;
-        boolean on = options.highResOn();
-        String key = label + (on ? "|1" : "|0");
-        if( key.equals(mpShown) )
+        Options.Kind open = inHand ? handKind : topKind;
+        int icon = 0;
+        String badge = null;
+        boolean on = false;
+        switch( key ) {
+            case T_FLASH: {
+                String value = main.getPreview().getCurrentFlashValue();
+                switch( value ) {
+                    case "flash_auto":
+                    case "flash_frontscreen_auto":
+                        icon = R.drawable.k_ic_flash_auto;
+                        break;
+                    case "flash_on":
+                    case "flash_red_eye":
+                    case "flash_frontscreen_on":
+                        icon = R.drawable.k_ic_flash_on;
+                        on = true;
+                        break;
+                    case "flash_torch":
+                    case "flash_frontscreen_torch":
+                        icon = R.drawable.k_ic_flash_torch;
+                        on = true;
+                        break;
+                    default:
+                        icon = R.drawable.k_ic_flash_off;
+                        break;
+                }
+                on |= open == Options.Kind.FLASH;
+                break;
+            }
+            case T_TIMER: {
+                String v = options.timerValue();
+                if( !v.equals("0") ) {
+                    String label = Options.secondsLabel(v); // "3 sn" -> "3s"
+                    badge = (label.endsWith(" sn") ? label.substring(0, label.length() - 3) : label) + "s";
+                    on = true;
+                }
+                else
+                    icon = R.drawable.k_ic_timer;
+                on |= open == Options.Kind.TIMER;
+                break;
+            }
+            case T_SMART:
+                icon = R.drawable.k_ic_smart;
+                on = modes.smartOn();
+                break;
+            case T_RATIO:
+                badge = ratioLabel(mode);
+                on = open == Options.Kind.RATIO || open == Options.Kind.VIDEO_RES;
+                break;
+            case T_MP:
+                badge = options.highResLabel();
+                on = options.highResOn();
+                break;
+            case T_MORE:
+                on = inHand ? handMore : menuOpen;
+                icon = on ? R.drawable.k_ic_less : R.drawable.k_ic_more;
+                break;
+            case T_HDR:
+                badge = "HDR";
+                on = modes.hdrOn();
+                break;
+            case T_GRID:
+                icon = R.drawable.k_ic_grid;
+                on = options.gridOn();
+                break;
+            case T_SOUND:
+                icon = options.soundOn() ? R.drawable.k_ic_sound : R.drawable.k_ic_sound_off;
+                break;
+            case T_SETTINGS:
+                icon = R.drawable.k_ic_settings;
+                break;
+        }
+        int color = on ? colorAccent : colorInk;
+        String state = icon + "|" + badge + "|" + color;
+        if( state.equals(shownKey.get(b)) )
             return;
-        mpShown = key;
-        mp.setImageDrawable(new BadgeDrawable(label, on ? colorAccent : colorInk, density()));
+        shownKey.put(b, state);
+        if( badge != null ) {
+            b.setImageTintList(null);
+            b.setImageDrawable(new BadgeDrawable(badge, color, density()));
+        }
+        else {
+            b.setImageResource(icon);
+            b.setImageTintList(ColorStateList.valueOf(color));
+        }
+    }
+
+    private void refreshKeys(Modes.Mode mode) {
+        ImageButton[] top = {flash, timer, smart, ratio, mp, menu};
+        for(int i = 0; i < top.length; i++)
+            bindKey(top[i], MAIN_KEYS[i], mode, false);
+        if( menuOpen )
+            refreshExtrasRow(topExtrasRow, topExtras, mode, false, top);
+        if( handOpen ) {
+            for(int i = 0; i < handMain.size(); i++)
+                bindKey(handMain.get(i), MAIN_KEYS[i], mode, true);
+            handExtrasRow.setVisibility(handMore ? View.VISIBLE : View.GONE);
+            if( handMore )
+                refreshExtrasRow(handExtrasRow, handExtras, mode, true, handMain.toArray(new ImageButton[0]));
+        }
+    }
+
+    private void refreshKeysSafe() {
+        if( main.getPreview() == null || main.getPreview().getCameraController() == null )
+            return;
+        try {
+            refreshKeys(modes.current());
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "keys failed", e);
+        }
+    }
+
+    /** Ek ayarlar sırası üstteki sıranın sütunlarına oturur: aynı sayıda eşit kutu, soldan başlar. */
+    private void refreshExtrasRow(LinearLayout row, List<ImageButton> cells, Modes.Mode mode, boolean inHand, ImageButton[] mainRow) {
+        int cols = 0;
+        for(ImageButton b : mainRow)
+            if( b.getVisibility() == View.VISIBLE )
+                cols++;
+        StringBuilder sig = new StringBuilder().append(cols);
+        for(int i = 0; i < cells.size(); i++) {
+            bindKey(cells.get(i), EXTRA_KEYS[i], mode, inHand);
+            sig.append(cells.get(i).getVisibility() == View.VISIBLE ? '1' : '0');
+        }
+        if( sig.toString().equals(row.getTag()) )
+            return;
+        row.setTag(sig.toString());
+        row.removeAllViews();
+        int used = 0;
+        for(ImageButton b : cells) {
+            if( b.getVisibility() != View.VISIBLE )
+                continue;
+            row.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1f));
+            used++;
+        }
+        for(; used < cols; used++)
+            row.addView(new View(main), new LinearLayout.LayoutParams(0, dp(48), 1f));
+    }
+
+    private ImageButton makeCell(String key, boolean inHand) {
+        ImageButton b = new ImageButton(main);
+        b.setBackground(null);
+        b.setScaleType(ImageView.ScaleType.CENTER);
+        b.setRotation(uiRotationDegrees());
+        b.setOnClickListener(v -> onKey(key, inHand));
+        extraCells.add(b);
+        return b;
+    }
+
+    private LinearLayout newRow() {
+        LinearLayout row = new LinearLayout(main);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        return row;
+    }
+
+    /** Üst çubukta ya da tek el panelinde bir simgeye dokunuldu. */
+    private void onKey(String key, boolean inHand) {
+        Preview p = main.getPreview();
+        if( p.isVideoRecording() || p.getCameraController() == null )
+            return;
+        root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        switch( key ) {
+            case T_FLASH:
+                kindKey(Options.Kind.FLASH, inHand);
+                break;
+            case T_TIMER:
+                kindKey(Options.Kind.TIMER, inHand);
+                break;
+            case T_RATIO:
+                kindKey(p.isVideo() ? Options.Kind.VIDEO_RES : Options.Kind.RATIO, inHand);
+                break;
+            case T_SMART:
+                toggleSmart();
+                break;
+            case T_MP:
+                if( !inHand )
+                    closeAll();
+                toggleHighRes();
+                break;
+            case T_MORE:
+                if( inHand ) {
+                    handMore = !handMore;
+                    handKind = null;
+                    bottomStrip.setVisibility(View.GONE);
+                }
+                else
+                    toggleMenu();
+                break;
+            case T_HDR:
+                toggleHdr();
+                toast(modes.hdrOn() ? "HDR açık" : "HDR kapalı");
+                break;
+            case T_GRID:
+                options.toggleGrid();
+                toast(options.gridOn() ? "Izgara açık" : "Izgara kapalı");
+                break;
+            case T_SOUND:
+                options.toggleSound();
+                toast(options.soundOn() ? "Deklanşör sesi açık" : "Deklanşör sesi kapalı");
+                break;
+            case T_SETTINGS:
+                closeAll();
+                settingsScreen.open();
+                return;
+        }
+        refreshKeysSafe();
+        backCallback.setEnabled(anythingOpen());
+    }
+
+    private void toast(String text) {
+        android.widget.Toast.makeText(main, text, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void kindKey(Options.Kind kind, boolean inHand) {
+        if( !inHand ) {
+            toggleTop(kind);
+            return;
+        }
+        handKind = handKind == kind ? null : kind;
+        showBottomStrip(handKind, true);
     }
 
     private void toggleHighRes() {
@@ -689,38 +864,19 @@ public class KameraUI {
         }
     }
 
-    private void refreshRatio(Preview preview, boolean video, Modes.Mode mode, boolean recording) {
-        String label = "";
-        try {
-            if( mode != Modes.Mode.PANORAMA )
-                label = video ? options.valueLabel(Options.Kind.VIDEO_RES) : options.currentRatio();
-        }
-        catch(RuntimeException e) {
-            MyDebug.logStackTrace(TAG, "ratio failed", e);
-        }
-        boolean show = !recording && !label.isEmpty();
-        ratio.setVisibility(show ? View.VISIBLE : View.GONE);
-        if( !show )
-            return;
-        Options.Kind k = video ? Options.Kind.VIDEO_RES : Options.Kind.RATIO;
-        boolean on = topKind == k;
-        String key = label + (on ? "|1" : "|0");
-        if( key.equals(ratioShown) )
-            return;
-        ratioShown = key;
-        ratio.setImageDrawable(new BadgeDrawable(label, on ? colorAccent : colorInk, density()));
-    }
-
     // ---- seçenek şeritleri ----
 
     private boolean anythingOpen() {
-        return topKind != null || proKind != null || menuOpen;
+        return topKind != null || proKind != null || menuOpen || handOpen;
     }
 
     private void closeAll() {
         topKind = null;
         menuOpen = false;
         proKind = null;
+        if( handOpen )
+            closeHand();
+        handKind = null;
         topStrip.setVisibility(View.GONE);
         bottomStrip.setVisibility(View.GONE);
         hideRuler();
@@ -754,7 +910,7 @@ public class KameraUI {
         fillStrip(topStrip, groups, true);
         topStrip.setVisibility(View.VISIBLE);
         backCallback.setEnabled(true);
-        refreshRatio(main.getPreview(), main.getPreview().isVideo(), modes.current(), false);
+        refreshKeysSafe();
     }
 
     private List<Options.Group> groupsFor(Options.Kind kind) {
@@ -892,6 +1048,11 @@ public class KameraUI {
             topKind = null;
             topStrip.setVisibility(View.GONE);
         }
+        if( handKind != null ) {
+            handKind = null;
+            bottomStrip.setVisibility(View.GONE);
+        }
+        refreshKeysSafe();
         refreshBottomRowSafe();
         backCallback.setEnabled(anythingOpen());
     }
@@ -956,7 +1117,7 @@ public class KameraUI {
             if( ruler.getVisibility() != View.GONE )
                 hideRuler();
         }
-        else if( topKind != null || menuOpen ) {
+        else if( topKind != null || menuOpen || handOpen ) {
             // üstte bir şey açıkken altta Pro satırı görünmesin (aynı anda iki taraf açık olmasın)
             keys = new ArrayList<>();
             active = null;
@@ -1131,86 +1292,102 @@ public class KameraUI {
         bottomStrip.setVisibility(View.VISIBLE);
     }
 
-    // ---- sağ üst menü (Xiaomi): HDR, ızgara, deklanşör sesi, ayarlar ----
+    // ---- ek ayarlar (üstte ˅ ile bir kat aşağı açılır) ve tek el paneli (önizlemede aşağı kaydırınca) ----
+
+    private boolean handOpen;          // üst çubuk simgeleri altta
+    private boolean handMore;          // tek el panelinde ek ayarlar sırası açık
+    private Options.Kind handKind;     // tek el panelinde seçenekleri açık ayar
+    private LinearLayout topExtrasRow;
+    private final List<ImageButton> topExtras = new ArrayList<>();
+    private final List<ImageButton> handMain = new ArrayList<>();
+    private LinearLayout handExtrasRow;
+    private final List<ImageButton> handExtras = new ArrayList<>();
 
     private void toggleMenu() {
         if( main.getPreview().isVideoRecording() )
             return;
         boolean wasOpen = menuOpen;
         closeAll();
-        if( wasOpen )
+        if( wasOpen ) {
+            refreshKeysSafe();
             return;
+        }
         menuOpen = true;
-        fillMenu();
+        if( topExtrasRow == null ) {
+            topExtrasRow = newRow();
+            View bar = ((ViewGroup)topbar).getChildAt(0);
+            topExtrasRow.setPadding(bar.getPaddingStart(), 0, bar.getPaddingEnd(), dp(4));
+            for(String key : EXTRA_KEYS)
+                topExtras.add(makeCell(key, false));
+        }
+        topStrip.removeAllViews();
+        topExtrasRow.setTag(null);
+        topStrip.addView(topExtrasRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        refreshKeysSafe();
         topStrip.setVisibility(View.VISIBLE);
         backCallback.setEnabled(true);
     }
 
-    private void fillMenu() {
-        topStrip.removeAllViews();
-        LinearLayout row = new LinearLayout(main);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(8), dp(4), dp(8), dp(8));
-        Modes.Mode mode = modes.current();
-        if( mode == Modes.Mode.PHOTO && modes.hdrAvailable() )
-            addMenuTile(row, "HDR", modes.hdrOn(), () -> { toggleHdr(); return modes.hdrOn(); });
-        addMenuTile(row, "Izgara", options.gridOn(), () -> { options.toggleGrid(); return options.gridOn(); });
-        addMenuTile(row, "Ses", options.soundOn(), () -> { options.toggleSound(); return options.soundOn(); });
-        // ayarlar: açma/kapama değil, sayfaya gider
-        LinearLayout tile = menuTile("Ayarlar", "\u203a", false);
-        tile.setOnClickListener(v -> {
-            closeAll();
-            settingsScreen.open();
-        });
-        row.addView(tile, new LinearLayout.LayoutParams(0, dp(56), 1f));
-        topStrip.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    private void buildHand() {
+        if( !handMain.isEmpty() )
+            return;
+        LinearLayout row = newRow();
+        for(String key : MAIN_KEYS) {
+            ImageButton b = makeCell(key, true);
+            handMain.add(b);
+            row.addView(b, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        }
+        hand.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        handExtrasRow = newRow();
+        for(String key : EXTRA_KEYS)
+            handExtras.add(makeCell(key, true));
+        hand.addView(handExtrasRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    private interface Toggle {
-        boolean toggle();
+    /** Üst çubuktaki simgeler aşağı iner (tek elle ulaşılsın); üstte görünmezler. */
+    private void openHand() {
+        Preview p = main.getPreview();
+        if( p.isVideoRecording() || p.getCameraController() == null )
+            return;
+        closeAll();
+        buildHand();
+        handOpen = true;
+        handMore = false;
+        handKind = null;
+        refreshKeysSafe();
+        refreshBottomRowSafe();
+        hand.animate().cancel();
+        hand.setVisibility(View.VISIBLE);
+        hand.setAlpha(0f);
+        hand.setTranslationY(-dp(48));
+        hand.animate().alpha(1f).translationY(0f).setInterpolator(easing).setDuration(220).withEndAction(null).start();
+        topLeft.animate().cancel();
+        topLeft.animate().alpha(0f).translationY(dp(24)).setInterpolator(easing).setDuration(160)
+                .withEndAction(() -> {
+                    if( handOpen )
+                        topLeft.setVisibility(View.INVISIBLE);
+                    topLeft.setAlpha(1f);
+                    topLeft.setTranslationY(0f);
+                }).start();
+        backCallback.setEnabled(true);
     }
 
-    private void addMenuTile(LinearLayout row, String label, boolean on, Toggle toggle) {
-        LinearLayout tile = menuTile(label, on ? "Açık" : "Kapalı", on);
-        tile.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-            boolean now;
-            try {
-                now = toggle.toggle();
-            }
-            catch(RuntimeException e) {
-                MyDebug.logStackTrace(TAG, "menu toggle failed", e);
-                return;
-            }
-            styleMenuTile((LinearLayout)v, now ? "Açık" : "Kapalı", now);
-        });
-        row.addView(tile, new LinearLayout.LayoutParams(0, dp(56), 1f));
-    }
-
-    private LinearLayout menuTile(String label, String value, boolean on) {
-        LinearLayout tile = new LinearLayout(main);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        TextView l = new TextView(main);
-        l.setText(label);
-        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        l.setSingleLine(true);
-        TextView v = new TextView(main);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        v.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        v.setSingleLine(true);
-        tile.addView(l);
-        tile.addView(v);
-        styleMenuTile(tile, value, on);
-        return tile;
-    }
-
-    private void styleMenuTile(LinearLayout tile, String value, boolean on) {
-        TextView l = (TextView)tile.getChildAt(0);
-        TextView v = (TextView)tile.getChildAt(1);
-        v.setText(value);
-        l.setTextColor(on ? colorAccent : colorInk2);
-        v.setTextColor(on ? colorAccent : colorInk);
+    /** Simgeler üst çubuğa geri çıkar. */
+    private void closeHand() {
+        handOpen = false;
+        handMore = false;
+        handKind = null;
+        hand.animate().cancel();
+        hand.animate().alpha(0f).translationY(-dp(48)).setInterpolator(easing).setDuration(160)
+                .withEndAction(() -> {
+                    if( !handOpen )
+                        hand.setVisibility(View.GONE);
+                }).start();
+        topLeft.animate().cancel();
+        topLeft.setVisibility(View.VISIBLE);
+        topLeft.setAlpha(0f);
+        topLeft.setTranslationY(dp(24));
+        topLeft.animate().alpha(1f).translationY(0f).setInterpolator(easing).setDuration(220).withEndAction(null).start();
     }
 
     // ---- mod şeridi ----
@@ -1500,8 +1677,8 @@ public class KameraUI {
         if( Math.abs(dy) > Math.abs(dx) * 1.2f && Math.abs(dy) > min ) {
             // yukarıdan aşağı: diğer ayarlar menüsü üstten iner; aşağıdan yukarı: kapanır
             if( dy > 0 ) {
-                if( !menuOpen )
-                    toggleMenu();
+                if( !handOpen )
+                    openHand();
             }
             else {
                 closeAll();
@@ -1778,6 +1955,8 @@ public class KameraUI {
             rotateTo(view, target);
         for(View card : pendingCards)
             rotateTo(card, target);
+        for(View cell : extraCells)
+            rotateTo(cell, target);
         for(int i = 0; i < zoomRow.getChildCount(); i++)
             rotateTo(zoomRow.getChildAt(i), target);
     }
