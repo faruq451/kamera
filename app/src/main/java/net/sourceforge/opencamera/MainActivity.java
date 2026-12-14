@@ -809,18 +809,12 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
             }
 
             if( all_supports_camera2 ) {
-                boolean default_to_camera2 = false;
-                boolean is_google = Build.MANUFACTURER.toLowerCase(Locale.US).contains("google");
-                boolean is_nokia = Build.MANUFACTURER.toLowerCase(Locale.US).contains("hmd global");
-                boolean is_oneplus = Build.MANUFACTURER.toLowerCase(Locale.US).contains("oneplus");
-                if( is_google && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S )
-                    default_to_camera2 = true;
-                else if( is_nokia && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P )
-                    default_to_camera2 = true;
-                else if( is_samsung && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S )
-                    default_to_camera2 = true;
-                else if( is_oneplus && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE )
-                    default_to_camera2 = true;
+                // Kamera: upstream only defaults to Camera2 on a short list of manufacturers
+                // (Google, Nokia, Samsung, OnePlus). We default to it on every device whose
+                // cameras all have at least LIMITED Camera2 support: without it there is no
+                // video stabilization, manual controls or driver-level processing options.
+                // It can still be switched back under Settings > Camera API.
+                boolean default_to_camera2 = true;
 
                 if( default_to_camera2 ) {
                     if( MyDebug.LOG )

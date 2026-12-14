@@ -635,7 +635,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     private int getSaveImageQualityPref() {
         if( MyDebug.LOG )
             Log.d(TAG, "getSaveImageQualityPref");
-        String image_quality_s = sharedPreferences.getString(PreferenceKeys.QualityPreferenceKey, "90");
+        String image_quality_s = sharedPreferences.getString(PreferenceKeys.QualityPreferenceKey, "95");
         int image_quality;
         try {
             image_quality = Integer.parseInt(image_quality_s);
@@ -728,7 +728,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
 
     @Override
     public boolean getVideoStabilizationPref() {
-        return sharedPreferences.getBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, false);
+        return sharedPreferences.getBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, true);
     }
 
     @Override
