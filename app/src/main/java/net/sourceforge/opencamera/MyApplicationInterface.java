@@ -2889,6 +2889,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         n_capture_images = 0;
         n_capture_images_raw = 0;
         drawPreview.onCaptureStarted();
+        // Kamera: çekim anında önizleme kısa süre kararır (deklanşör hissi)
+        main_activity.runOnUiThread(() -> {
+            if( main_activity.getKameraUI() != null )
+                main_activity.getKameraUI().onCaptureStarted();
+        });
 
         if( getPhotoMode() == PhotoMode.X_Night ) {
             main_activity.getPreview().showToast(null, R.string.preference_nr_mode_low_light_message, true);

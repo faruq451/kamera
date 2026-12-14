@@ -1142,9 +1142,15 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
         recreatePreviewBitmap();
     }
 
+    /** Kamera: her yeni önizleme karesinde çağrılır (geçişte dondurulan kareyi kaldırmak için). Ana iş parçacığında. */
+    public volatile Runnable kameraFrameListener;
+
     @Override
     public void onSurfaceTextureUpdated(@NonNull SurfaceTexture arg0) {
         refreshPreviewBitmap();
+        Runnable r = kameraFrameListener;
+        if( r != null )
+            r.run();
     }
 
     private void configureTransform() {
@@ -8251,6 +8257,19 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
      *                       clearActiveFakeToast(). Only supported if use_fake_toast==true.
      */
     public void showToast(final ToastBoxer clear_toast, final String message, final int offset_y_dp, final boolean use_fake_toast, boolean dont_clear) {
+        // Kamera: kısa bilgiler sistem baloncuğu yerine kendi arayüzümüzde, üstte küçük bir kapsül olarak
+        if( !dont_clear && getContext() instanceof net.sourceforge.opencamera.MainActivity ) {
+            final net.sourceforge.opencamera.MainActivity ma = (net.sourceforge.opencamera.MainActivity)getContext();
+            if( ma.getKameraUI() != null ) {
+                if( !applicationInterface.getShowToastsPref() || this.app_is_paused )
+                    return;
+                ma.runOnUiThread(() -> {
+                    if( ma.getKameraUI() != null )
+                        ma.getKameraUI().hint(message);
+                });
+                return;
+            }
+        }
         //final boolean use_fake_toast = true;
         //final boolean use_fake_toast = old_use_fake_toast;
         if( !applicationInterface.getShowToastsPref() ) {

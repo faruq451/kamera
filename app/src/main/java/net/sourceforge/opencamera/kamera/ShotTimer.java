@@ -153,7 +153,7 @@ public final class ShotTimer {
         final Context app = activity.getApplicationContext();
         new Thread(() -> append(app, entry)).start();
         final String toast = (frames <= 1 ? "1 kare" : frames + " kare") + " · " + sec(total) + " (kayda eklendi)";
-        activity.runOnUiThread(() -> Toast.makeText(activity, toast, Toast.LENGTH_SHORT).show());
+        // (ölçüm kaydı sessizce tutulur; ekranda bildirim göstermez)
     }
 
     private static synchronized void append(Context c, String entry) {

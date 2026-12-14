@@ -1,4 +1,5 @@
-Ayarlar: kayıt klasörü ve sıfırlama eklendi, eski ekran kaldırıldı.
-- Gelişmiş ayarlar → Kayıt: fotoğraf ve videoların kaydedileceği klasörü seç (DCIM/OpenCamera, DCIM/Camera ya da kendi adın)
-- Gelişmiş ayarlar → Diğer: Ayarları sıfırla (onay sorar, fotoğraflar silinmez)
-- Open Camera'nın eski ayar ekranına giden satır kaldırıldı
+Daha doğal his: geçişler, deklanşör, bilgi kapsülleri.
+- Mod değiştirirken, ön/arka kameraya ya da lense geçerken siyah ekran yerine son kare yumuşak ve donuk kalır, yeni görüntü gelince yavaşça kaybolur; ön/arka geçişte görüntü döner
+- Çekim anında önizleme bir an kararıp açılır (deklanşör hissi)
+- Sistem baloncukları yerine üst çubuğun altında küçük, kendiliğinden kaybolan bilgi kapsülü
+- Her çekimden sonra çıkan ölçüm bildirimi kaldırıldı (kayıt sessizce tutulmaya devam ediyor)

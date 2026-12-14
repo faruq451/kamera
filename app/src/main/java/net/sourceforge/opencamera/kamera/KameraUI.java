@@ -309,6 +309,7 @@ public class KameraUI {
         if( root != null ) {
             closeAll();
             clearPendingCards();
+            unfreeze();
         }
     }
 
@@ -497,7 +498,7 @@ public class KameraUI {
             return;
         }
         refreshKeysSafe();
-        android.widget.Toast.makeText(main, on ? "Akıllı fotoğraf açık" : "Akıllı fotoğraf kapalı · hızlı çekim", android.widget.Toast.LENGTH_SHORT).show();
+        hint(on ? "Akıllı fotoğraf açık" : "Akıllı fotoğraf kapalı · hızlı çekim");
     }
 
     // ---- durum güncelleme ----
@@ -830,7 +831,202 @@ public class KameraUI {
     }
 
     private void toast(String text) {
-        android.widget.Toast.makeText(main, text, android.widget.Toast.LENGTH_SHORT).show();
+        hint(text);
+    }
+
+    // ---- kısa bilgi kapsülü (sistem baloncuğu yerine): üst çubuğun altında ortada, kendiliğinden kaybolur ----
+
+    private TextView hintView;
+    private final Runnable hideHint = () -> {
+        if( hintView != null )
+            hintView.animate().alpha(0f).setDuration(220).setInterpolator(easing)
+                    .withEndAction(() -> hintView.setVisibility(View.GONE)).start();
+    };
+
+    public void hint(String message) {
+        if( root == null || message == null || message.trim().isEmpty() )
+            return;
+        if( hintView == null ) {
+            hintView = new TextView(main);
+            hintView.setTextColor(colorInk);
+            hintView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            hintView.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            hintView.setGravity(Gravity.CENTER);
+            hintView.setMaxLines(3);
+            hintView.setMaxWidth(dp(300));
+            hintView.setPadding(dp(14), dp(7), dp(14), dp(7));
+            hintView.setBackground(roundRect(main.getResources().getColor(R.color.k_scrim, null), dp(999)));
+            hintView.setVisibility(View.GONE);
+            ((ViewGroup)root).addView(hintView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        }
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)hintView.getLayoutParams();
+        int top = topbar.getBottom() + (topStrip.getVisibility() == View.VISIBLE ? 0 : 0) + dp(12);
+        if( lp.topMargin != top ) {
+            lp.topMargin = top;
+            hintView.setLayoutParams(lp);
+        }
+        hintView.setText(message.trim());
+        hintView.setRotation(uiRotationDegrees());
+        hintView.bringToFront();
+        handler.removeCallbacks(hideHint);
+        hintView.animate().cancel();
+        if( hintView.getVisibility() != View.VISIBLE ) {
+            hintView.setAlpha(0f);
+            hintView.setVisibility(View.VISIBLE);
+        }
+        hintView.animate().alpha(1f).setDuration(120).setInterpolator(easing).withEndAction(null).start();
+        handler.postDelayed(hideHint, 1600);
+    }
+
+    // ---- geçişler: kamera yeniden kurulurken son kare donar (siyah ekran yerine), yeni görüntü gelince yumuşakça kaybolur ----
+
+    private ImageView freezeView;
+    private View blinkView;
+    private Object freezeController;
+    private long freezeAt, lastFrameAt, flipEndsAt;
+    private boolean freezeGap;
+    private final Runnable freezeTimeout = this::unfreeze;
+
+    public void freezePreview(boolean flip) {
+        if( root == null )
+            return;
+        Preview p = main.getPreview();
+        if( p == null || p.getCameraController() == null )
+            return;
+        long now = System.currentTimeMillis();
+        if( freezeView != null && freezeView.getVisibility() == View.VISIBLE && p.kameraFrameListener != null ) {
+            // zaten donmuş (ör. mod değişimi iki adım): bekleme süresini uzat
+            freezeAt = now;
+            lastFrameAt = now;
+            freezeGap = false;
+            freezeController = p.getCameraController();
+            handler.removeCallbacks(freezeTimeout);
+            handler.postDelayed(freezeTimeout, 3000);
+            return;
+        }
+        View pv = p.getView();
+        if( !(pv instanceof android.view.TextureView) || pv.getWidth() == 0 || pv.getHeight() == 0 )
+            return;
+        Bitmap bm;
+        try {
+            // küçük alınır: büyütülünce yumuşak görünür (telefonların kendi kamerasındaki gibi bulanık geçiş)
+            bm = ((android.view.TextureView)pv).getBitmap(Math.max(1, pv.getWidth() / 8), Math.max(1, pv.getHeight() / 8));
+        }
+        catch(RuntimeException e) {
+            return;
+        }
+        if( bm == null )
+            return;
+        if( freezeView == null ) {
+            freezeView = new ImageView(main);
+            freezeView.setScaleType(ImageView.ScaleType.FIT_XY);
+            freezeView.setVisibility(View.GONE);
+            ((ViewGroup)root).addView(freezeView, 0, new android.widget.FrameLayout.LayoutParams(0, 0));
+        }
+        placeOverPreview(freezeView, pv);
+        freezeView.animate().cancel();
+        Bitmap old = freezeBitmap;
+        freezeBitmap = bm;
+        freezeView.setImageBitmap(bm);
+        if( old != null && old != bm )
+            old.recycle();
+        freezeView.setColorFilter(0x40000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
+        freezeView.setAlpha(1f);
+        freezeView.setRotationY(0f);
+        freezeView.setVisibility(View.VISIBLE);
+        flipEndsAt = now;
+        if( flip ) {
+            freezeView.setCameraDistance(8000 * density());
+            freezeView.animate().rotationY(180f).setDuration(420).setInterpolator(easing).withEndAction(null).start();
+            flipEndsAt = now + 420;
+        }
+        freezeController = p.getCameraController();
+        freezeAt = now;
+        lastFrameAt = now;
+        freezeGap = false;
+        p.kameraFrameListener = this::onPreviewFrame;
+        handler.removeCallbacks(freezeTimeout);
+        handler.postDelayed(freezeTimeout, 3000);
+    }
+
+    private Bitmap freezeBitmap;
+
+    private void placeOverPreview(View overlay, View pv) {
+        int[] a = new int[2];
+        int[] b = new int[2];
+        pv.getLocationOnScreen(a);
+        root.getLocationOnScreen(b);
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)overlay.getLayoutParams();
+        lp.width = pv.getWidth();
+        lp.height = pv.getHeight();
+        lp.leftMargin = a[0] - b[0];
+        lp.topMargin = a[1] - b[1];
+        overlay.setLayoutParams(lp);
+    }
+
+    /** Yeni kare geldi: kamera gerçekten yeniden kurulduysa (kare akışında boşluk oldu ya da kamera değişti) donmuş kare kalkar. */
+    private void onPreviewFrame() {
+        long now = System.currentTimeMillis();
+        if( now - lastFrameAt > 120 )
+            freezeGap = true;
+        lastFrameAt = now;
+        Object cc = main.getPreview().getCameraController();
+        boolean changed = cc != null && cc != freezeController;
+        if( (changed || freezeGap) && now - freezeAt > 120 )
+            unfreezeSoon();
+        else if( !changed && !freezeGap && now - freezeAt > 700 )
+            unfreeze(); // hiçbir şey yeniden kurulmadı
+    }
+
+    private void unfreezeSoon() {
+        Preview p = main.getPreview();
+        if( p.kameraFrameListener == null )
+            return;
+        p.kameraFrameListener = null;
+        // ilk kareler henüz pozlanmamış olabilir: kısa bekle; çevirme bitmeden de kaldırma
+        long wait = Math.max(120, flipEndsAt - System.currentTimeMillis());
+        handler.removeCallbacks(freezeTimeout);
+        handler.postDelayed(freezeTimeout, wait);
+    }
+
+    private void unfreeze() {
+        handler.removeCallbacks(freezeTimeout);
+        if( main.getPreview() != null )
+            main.getPreview().kameraFrameListener = null;
+        if( freezeView == null || freezeView.getVisibility() != View.VISIBLE )
+            return;
+        freezeView.animate().cancel();
+        freezeView.animate().alpha(0f).setDuration(240).setInterpolator(easing).withEndAction(() -> {
+            freezeView.setVisibility(View.GONE);
+            freezeView.setImageDrawable(null);
+            freezeView.setRotationY(0f);
+            if( freezeBitmap != null ) {
+                freezeBitmap.recycle();
+                freezeBitmap = null;
+            }
+        }).start();
+    }
+
+    /** Çekim anı: önizleme bir an kararıp açılır. */
+    public void onCaptureStarted() {
+        if( root == null )
+            return;
+        View pv = main.getPreview() == null ? null : main.getPreview().getView();
+        if( pv == null || pv.getWidth() == 0 )
+            return;
+        if( blinkView == null ) {
+            blinkView = new View(main);
+            blinkView.setBackgroundColor(0xff000000);
+            blinkView.setVisibility(View.GONE);
+            ((ViewGroup)root).addView(blinkView, 0, new android.widget.FrameLayout.LayoutParams(0, 0));
+        }
+        placeOverPreview(blinkView, pv);
+        blinkView.animate().cancel();
+        blinkView.setAlpha(0f);
+        blinkView.setVisibility(View.VISIBLE);
+        blinkView.animate().alpha(0.75f).setDuration(50).withEndAction(() ->
+                blinkView.animate().alpha(0f).setDuration(160).setInterpolator(easing)
+                        .withEndAction(() -> blinkView.setVisibility(View.GONE)).start()).start();
     }
 
     private void kindKey(Options.Kind kind, boolean inHand) {

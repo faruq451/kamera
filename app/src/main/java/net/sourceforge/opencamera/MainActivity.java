@@ -2094,6 +2094,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     }
 
     public void userSwitchToCamera(int cameraId, String cameraIdSPhysical) {
+        if( kameraUI != null )
+            kameraUI.freezePreview(false);
         if( MyDebug.LOG )
             Log.d(TAG, "userSwitchToCamera: " + cameraId + " / " + cameraIdSPhysical);
         View switchCameraButton = findViewById(R.id.switch_camera);
@@ -2138,6 +2140,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
                 Log.d(TAG, "already opening camera in background thread");
             return;
         }
+        if( kameraUI != null )
+            kameraUI.freezePreview(true);
         this.closePopup();
         if( this.preview.canSwitchCamera() ) {
             int cameraId = getNextCameraId();
@@ -2411,6 +2415,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
      * Toggles Photo/Video mode
      */
     public void clickedSwitchVideo(View view) {
+        if( kameraUI != null )
+            kameraUI.freezePreview(false);
         if( MyDebug.LOG )
             Log.d(TAG, "clickedSwitchVideo");
         this.closePopup();
@@ -3031,6 +3037,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
      *                      camera.
      */
     public void updateForSettings(boolean update_camera, String toast_message, boolean keep_popup, boolean allow_dim) {
+        if( update_camera && kameraUI != null )
+            kameraUI.freezePreview(false); // kamera yeniden kurulurken siyah ekran yerine son kare
         if( MyDebug.LOG ) {
             Log.d(TAG, "updateForSettings()");
             if( toast_message != null ) {
