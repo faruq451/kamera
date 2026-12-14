@@ -1,6 +1,4 @@
-Pro mod düzeltmeleri.
-- Cetvel açılınca alt alan büyüyüp önizlemeyi örtmüyor, zoom düğmeleri zıplamıyor
-- Cetvel açıkken üstte sadece ayar adları kalıyor (değer cetvelde)
-- BD/Odak/Hız/ISO yazıları hücrelerinde ortalandı
-- Otomatikteyken kameranın o anki değeri gri gösteriliyor (ör. A 1/50, A 400)
-- Sıfırlama simgesi düzeltildi
+Görüntü kalitesi: akıllı fotoğraf.
+- Fotoğraf modu artık birkaç kare çekip birleştiriyor (aydınlıkta 3, loşta 4, karanlıkta 8 kare): daha az gürültü, daha net ayrıntı
+- Gece modu daha uzun pozlamalı birleştirme kullanıyor
+- Ayarlar → Fotoğraf → "Akıllı fotoğraf" ile kapatılabilir (tek kare, daha hızlı)

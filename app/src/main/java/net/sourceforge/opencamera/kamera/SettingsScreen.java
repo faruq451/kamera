@@ -281,6 +281,18 @@ public class SettingsScreen {
                 new String[]{"Çok yüksek", "Yüksek", "Normal"}, new String[]{"100", "95", "90"},
                 () -> sp.getString(PreferenceKeys.QualityPreferenceKey, "95"),
                 v -> putString(PreferenceKeys.QualityPreferenceKey, v));
+        switchRow(card, "Akıllı fotoğraf", "Birkaç kare çekip birleştirir: daha az gürültü, daha net ayrıntı. Kapalıyken tek kare çeker (daha hızlı).",
+                () -> sp.getBoolean(Modes.PREF_SMART, true),
+                on -> {
+                    putBoolean(Modes.PREF_SMART, on);
+                    // Fotoğraf modundaysak kayıtlı çekim türünü hemen değiştir (kapanınca uygulanır)
+                    String pm = sp.getString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_std");
+                    boolean inPhoto = !sp.getBoolean("kamera_pro", false) && !sp.getBoolean("kamera_night", false);
+                    if( inPhoto && on && pm.equals("preference_photo_mode_std") && main.supportsNoiseReduction() )
+                        putString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_noise_reduction");
+                    else if( inPhoto && !on && pm.equals("preference_photo_mode_noise_reduction") )
+                        putString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_std");
+                });
         switchRow(card, "Ön kamerayı aynala", "Selfie, ekranda gördüğün gibi kaydedilir.",
                 () -> "preference_front_camera_mirror_photo".equals(sp.getString(PreferenceKeys.FrontCameraMirrorKey, "preference_front_camera_mirror_no")),
                 on -> putString(PreferenceKeys.FrontCameraMirrorKey, on ? "preference_front_camera_mirror_photo" : "preference_front_camera_mirror_no"));

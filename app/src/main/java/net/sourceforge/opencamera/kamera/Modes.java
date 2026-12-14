@@ -31,6 +31,10 @@ final class Modes {
 
     private static final String PREF_PRO = "kamera_pro";
     private static final String PREF_HDR = "kamera_hdr";
+    private static final String PREF_NIGHT = "kamera_night";
+    static final String PREF_SMART = "kamera_smart";     // Fotoğraf: çok kareli birleştirme (varsayılan açık)
+    private static final String NR_NORMAL = "preference_nr_mode_normal";
+    private static final String NR_LOW_LIGHT = "preference_nr_mode_low_light";
 
     private final MainActivity main;
     private final Options options;
@@ -92,6 +96,10 @@ final class Modes {
             return Mode.VIDEO;
         switch( main.getApplicationInterface().getPhotoMode() ) {
             case NoiseReduction:
+                // Fotoğraf da çok kareli çekimi kullanır; geceyi ayıran bizim kaydımız
+                if( prefs().getBoolean(PREF_NIGHT, false) )
+                    return Mode.NIGHT;
+                return isPro() ? Mode.PRO : Mode.PHOTO;
             case X_Night:
                 return Mode.NIGHT;
             case X_Bokeh:
@@ -132,10 +140,31 @@ final class Modes {
             case PHOTO:
                 if( prefs().getBoolean(PREF_HDR, false) && hdrAvailable() )
                     return extension(CameraExtensionCharacteristics.EXTENSION_HDR) ? "preference_photo_mode_x_hdr" : "preference_photo_mode_hdr";
+                if( smartOn() && main.supportsNoiseReduction() )
+                    return "preference_photo_mode_noise_reduction";
                 return "preference_photo_mode_std";
             default:
                 return "preference_photo_mode_std";
         }
+    }
+
+    boolean smartOn() {
+        return prefs().getBoolean(PREF_SMART, true);
+    }
+
+    /** Açılışta (kamera açılmadan önce) çağrılır: gece modu için uzun pozlamalı birleştirme. */
+    void syncNrMode() {
+        main.getApplicationInterface().setNRMode(prefs().getBoolean(PREF_NIGHT, false) ? NR_LOW_LIGHT : NR_NORMAL);
+    }
+
+    /** Fotoğraf modunda kayıtlı mod, akıllı çekim/HDR ayarına uymuyorsa düzelt (ör. ayarlardan değişti). */
+    void syncPhotoMode() {
+        if( busy() || current() != Mode.PHOTO )
+            return;
+        String want = photoModePref(Mode.PHOTO);
+        String old = prefs().getString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_std");
+        if( !want.equals(old) )
+            applyPhotoMode(want);
     }
 
     private boolean busy() {
@@ -152,7 +181,11 @@ final class Modes {
         boolean leavingPro = cur == Mode.PRO;
         if( leavingPro )
             options.resetManual();
-        prefs().edit().putBoolean(PREF_PRO, target == Mode.PRO).apply();
+        prefs().edit().putBoolean(PREF_PRO, target == Mode.PRO).putBoolean(PREF_NIGHT, target == Mode.NIGHT).apply();
+        MyApplicationInterface ai = main.getApplicationInterface();
+        String nr = target == Mode.NIGHT ? NR_LOW_LIGHT : NR_NORMAL;
+        boolean nrChanged = !nr.equals(ai.getNRMode());
+        ai.setNRMode(nr);
 
         Preview p = main.getPreview();
         if( target == Mode.VIDEO ) {
@@ -167,7 +200,7 @@ final class Modes {
         if( p.isVideo() ) {
             main.clickedSwitchVideo(null);
         }
-        else if( !pm.equals(old) || leavingPro ) {
+        else if( !pm.equals(old) || leavingPro || nrChanged ) {
             main.updateForSettings(true, "", false, true);
         }
     }

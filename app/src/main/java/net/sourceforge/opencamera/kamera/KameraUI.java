@@ -91,6 +91,7 @@ public class KameraUI {
     private HorizontalScrollView topStrip;
     private HorizontalScrollView bottomStrip;
     private RulerView ruler;
+    private boolean smartSynced;
     private Options.Group rulerGroup;
     private String rulerApplied;
     private LinearLayout bottomRow;
@@ -169,6 +170,7 @@ public class KameraUI {
         this.colorLine = main.getResources().getColor(R.color.k_line, null);
         this.options = new Options(main);
         this.modes = new Modes(main, options);
+        modes.syncNrMode();
     }
 
     private int dp(float v) {
@@ -328,6 +330,18 @@ public class KameraUI {
         root.setVisibility(hidden ? View.GONE : View.VISIBLE);
         if( hidden )
             return;
+
+        if( !smartSynced && preview.getCameraController() != null && !preview.isVideo() ) {
+            // bir kereliğine: Fotoğraf modu akıllı (çok kareli) çekime geçsin
+            smartSynced = true;
+            try {
+                modes.syncPhotoMode();
+            }
+            catch(RuntimeException e) {
+                MyDebug.logStackTrace(TAG, "sync photo mode failed", e);
+            }
+            return;
+        }
 
         boolean video = preview.isVideo();
         boolean recording = preview.isVideoRecording();
