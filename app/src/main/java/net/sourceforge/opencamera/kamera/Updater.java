@@ -69,6 +69,14 @@ public class Updater {
         maybeCheck();
     }
 
+    /** Ayarlardaki "Güncellemeleri denetle": beklemeden ve "Sonra" denmiş sürümü de sorar. */
+    public void checkNow() {
+        if( busy )
+            return;
+        Toast.makeText(activity, "Denetleniyor…", Toast.LENGTH_SHORT).show();
+        check(true);
+    }
+
     private void maybeCheck() {
         if( busy )
             return;
@@ -76,7 +84,11 @@ public class Updater {
         long now = System.currentTimeMillis();
         if( now - prefs.getLong(PREF_LAST_CHECK, 0) < CHECK_INTERVAL_MS )
             return;
-        prefs.edit().putLong(PREF_LAST_CHECK, now).apply();
+        check(false);
+    }
+
+    private void check(final boolean manual) {
+        PreferenceManager.getDefaultSharedPreferences(activity).edit().putLong(PREF_LAST_CHECK, System.currentTimeMillis()).apply();
         busy = true;
         executor.execute(() -> {
             try {
@@ -87,10 +99,14 @@ public class Updater {
                 int installed = installedVersionCode();
                 if( MyDebug.LOG )
                     Log.d(TAG, "installed " + installed + ", latest " + latest);
-                if( latest > installed && latest != skippedVersion )
+                if( latest > installed && (manual || latest != skippedVersion) )
                     ui.post(() -> offer(latest, name, notes));
+                else if( manual )
+                    ui.post(() -> Toast.makeText(activity, "Uygulama güncel.", Toast.LENGTH_SHORT).show());
             }
             catch(Exception e) {
+                if( manual )
+                    ui.post(() -> Toast.makeText(activity, "Denetlenemedi. İnternet bağlantını kontrol et.", Toast.LENGTH_SHORT).show());
                 // çevrimdışı vb.: sessizce geç
                 if( MyDebug.LOG )
                     Log.d(TAG, "update check failed: " + e);

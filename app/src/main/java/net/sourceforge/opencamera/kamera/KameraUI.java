@@ -68,6 +68,7 @@ public class KameraUI {
 
     private final Options options;
     private final Modes modes;
+    private SettingsScreen settingsScreen;
 
     private View root;
     private View topbar;
@@ -244,6 +245,10 @@ public class KameraUI {
         modeBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> centerModes(false));
 
         main.getOnBackPressedDispatcher().addCallback(main, backCallback);
+
+        // ayarlar ekranı en üstte (kamera katmanının da üstünde)
+        settingsScreen = new SettingsScreen(main);
+        settingsScreen.attach();
 
         orientationListener = new OrientationEventListener(main) {
             @Override
@@ -853,7 +858,7 @@ public class KameraUI {
         LinearLayout tile = menuTile("Ayarlar", "\u203a", false);
         tile.setOnClickListener(v -> {
             closeAll();
-            main.clickedSettings(null);
+            settingsScreen.open();
         });
         row.addView(tile, new LinearLayout.LayoutParams(0, dp(56), 1f));
         topStrip.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1103,8 +1108,12 @@ public class KameraUI {
         return true;
     }
 
+    public boolean isSettingsOpen() {
+        return settingsScreen != null && settingsScreen.isOpen();
+    }
+
     public int onActivityTouch(MotionEvent e) {
-        if( root == null || root.getVisibility() != View.VISIBLE )
+        if( root == null || root.getVisibility() != View.VISIBLE || isSettingsOpen() )
             return TOUCH_PASS;
         switch( e.getActionMasked() ) {
             case MotionEvent.ACTION_DOWN:

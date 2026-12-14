@@ -1171,7 +1171,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if( MyDebug.LOG )
             Log.d(TAG, "onKeyDown: " + keyCode);
-        if( camera_in_background ) {
+        if( camera_in_background || (kameraUI != null && kameraUI.isSettingsOpen()) ) {
             // don't allow keys such as volume keys for taking photo when camera in background!
             if( MyDebug.LOG )
                 Log.d(TAG, "camera is in background");
@@ -2452,6 +2452,10 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
                 return true;
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    public net.sourceforge.opencamera.kamera.Updater getKameraUpdater() {
+        return kameraUpdater;
     }
 
     public void clickedPopupSettings(View view) {

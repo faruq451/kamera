@@ -1,1 +1,6 @@
-Geniş açı: telefonda geniş açı lensi varsa zoom düğmelerinin başında .6 gibi bir düğme çıkar; dokununca geniş açıya, 1'e dokununca ana kameraya geçer.
+Yeni ayarlar ekranı: sağ üstteki menü → Ayarlar.
+- Fotoğraf: kalite, ön kamera aynalama, konum, tarih damgası
+- Çekim: ses tuşları, deklanşör sesi, tekrarlı çekim
+- Video: görüntü sabitleme, ses kaydı, video biçimi (H.264/HEVC)
+- Ekran: ızgara, seviye çizgisi
+- Genel: güncellemeleri denetle, gelişmiş ayarlar (Open Camera'nın tüm ayarları)
