@@ -1,4 +1,3 @@
-Uzun basma hareketleri ve video düğmeleri.
-- Önizlemeye uzun bas: odak ve pozlama o noktada kilitlenir (üstte sarı AE/AF KİLİDİ). Tekrar dokununca kilit açılır
-- Zoom düğmelerinde sürükle ya da uzun bas: kaydırmalı zoom çarkı açılır, bırakınca kısa süre sonra kapanır
-- Video çekerken solda duraklat/devam, sağda fotoğraf çek düğmesi
+Hata düzeltmesi: geçişlerde çökme.
+- Mod, kamera ya da oran art arda hızlı değişince uygulamanın çökmesine yol açabilecek hata düzeltildi (donmuş kare silinirken hâlâ çiziliyordu)
+- Uygulama yine çökerse hatanın ayrıntısı Ayarlar → Gelişmiş ayarlar → Çekim kaydı'na yazılır; oradan kopyalayıp gönderebilirsin

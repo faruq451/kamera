@@ -178,6 +178,32 @@ public final class ShotTimer {
     }
 
     /** Kayıt metni (en yeni en üstte değil, çekim sırasıyla). */
+    /** Uygulama çökerse hatanın ayrıntısı da kayda yazılır (Ayarlar → Gelişmiş → Çekim kaydı'ndan kopyalanabilir). */
+    public static void installCrashLog(Context context) {
+        final Context app = context.getApplicationContext();
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        if( prev != null && prev.getClass().getName().startsWith(ShotTimer.class.getName()) )
+            return;
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    java.io.StringWriter sw = new java.io.StringWriter();
+                    e.printStackTrace(new java.io.PrintWriter(sw));
+                    String trace = sw.toString();
+                    if( trace.length() > 4000 )
+                        trace = trace.substring(0, 4000);
+                    append(app, "!! ÇÖKME (" + new java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
+                            + ", iş parçacığı " + t.getName() + ")\n" + trace + "\n");
+                }
+                catch(Throwable ignored) {
+                }
+                if( prev != null )
+                    prev.uncaughtException(t, e);
+            }
+        });
+    }
+
     public static synchronized String read(Context c) {
         File f = new File(c.getFilesDir(), FILE);
         if( !f.exists() )

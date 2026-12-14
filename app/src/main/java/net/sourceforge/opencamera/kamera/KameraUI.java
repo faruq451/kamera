@@ -943,11 +943,9 @@ public class KameraUI {
         }
         placeOverPreview(freezeView, pv);
         freezeView.animate().cancel();
-        Bitmap old = freezeBitmap;
         freezeBitmap = bm;
         freezeView.setImageBitmap(bm);
-        if( old != null && old != bm )
-            old.recycle();
+        // eski kare elle silinmez (recycle): görünüm o an hâlâ onu çiziyor olabilir, çöp toplayıcı halleder
         freezeView.setColorFilter(0x40000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
         freezeView.setAlpha(1f);
         freezeView.setRotationY(0f);
@@ -1018,10 +1016,7 @@ public class KameraUI {
             freezeView.setVisibility(View.GONE);
             freezeView.setImageDrawable(null);
             freezeView.setRotationY(0f);
-            if( freezeBitmap != null ) {
-                freezeBitmap.recycle();
-                freezeBitmap = null;
-            }
+            freezeBitmap = null;
         }).start();
     }
 
