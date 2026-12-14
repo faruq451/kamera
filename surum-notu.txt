@@ -1,5 +1,6 @@
-Hızlı panel düzeltmeleri:
-- Panel ilk açılışta zıplamıyor, doğrudan yarım ekran boyunda açılıyor.
-- "Zamanlayıcı" sekmesinin adı "Süre" oldu, artık kesilmiyor.
-- Ayar değişince ekranın ortasında eski bildirimler çıkmıyor.
-- Mod/çözünürlük değişince panel boşalıp dolmuyor, kaydırdığın yer korunuyor.
+Arayüz baştan düzenlendi:
+- Üstte flaş, süre, oran ve HDR var. Birine dokununca seçenekleri hemen altında açılır, tek dokunuşla seçilir (sırayla dolaşma yok).
+- Önizlemede yukarı kaydır: aynı ayarlar başparmağının yanında açılır. Aşağı kaydır ya da önizlemeye dokun: kapanır.
+- Modlar altta tek şeritte: Gece, Portre, Fotoğraf, Video, Pro, Panorama. Telefonunda olmayan mod görünmez. Sağa/sola kaydırarak da mod değiştirebilirsin.
+- Pozlama, ISO, hız, beyaz dengesi ve odak artık Pro modda.
+- Oranlar 4:3, 16:9, 1:1 ile sınırlı; telefon yüksek çözünürlük sunuyorsa sadece iki seçenek çıkar.

@@ -7,13 +7,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Üst şerit -->
-    <FrameLayout
+    <!-- Üst şerit: durum + tek dokunuşla açılan seçenek şeridi (hemen altında) -->
+    <LinearLayout
         android:id="@+id/k_topbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="@color/k_scrim">
+        android:background="@color/k_scrim"
+        android:orientation="vertical">
 
         <FrameLayout
             android:id="@+id/k_topbar_inner"
@@ -22,15 +23,38 @@
             android:paddingStart="@dimen/k_space_2"
             android:paddingEnd="@dimen/k_space_2">
 
-            <ImageButton
-                android:id="@+id/k_flash"
-                android:layout_width="@dimen/k_size_touch"
-                android:layout_height="@dimen/k_size_touch"
+            <LinearLayout
+                android:id="@+id/k_top_left"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:background="@null"
-                android:contentDescription="@string/k_flash"
-                android:scaleType="center"
-                android:src="@drawable/k_ic_flash_off" />
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/k_flash"
+                    android:layout_width="@dimen/k_size_touch"
+                    android:layout_height="@dimen/k_size_touch"
+                    android:background="@null"
+                    android:contentDescription="@string/k_flash"
+                    android:scaleType="center"
+                    android:src="@drawable/k_ic_flash_off" />
+
+                <TextView
+                    android:id="@+id/k_timer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/k_size_touch"
+                    android:minWidth="@dimen/k_size_touch"
+                    android:gravity="center"
+                    android:paddingStart="@dimen/k_space_3"
+                    android:paddingEnd="@dimen/k_space_3"
+                    android:drawableStart="@drawable/k_ic_timer"
+                    android:drawablePadding="@dimen/k_space_1"
+                    android:contentDescription="@string/k_timer"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="@color/k_ink"
+                    android:textSize="@dimen/k_text_value"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/k_ratio"
@@ -39,8 +63,11 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:minWidth="@dimen/k_size_touch"
+                android:paddingStart="@dimen/k_space_2"
+                android:paddingEnd="@dimen/k_space_2"
                 android:textColor="@color/k_ink"
                 android:textSize="@dimen/k_text_value"
+                android:textStyle="bold"
                 android:fontFeatureSettings="tnum"
                 android:text="4:3" />
 
@@ -81,14 +108,18 @@
                 android:layout_gravity="end|center_vertical"
                 android:orientation="horizontal">
 
-                <ImageButton
-                    android:id="@+id/k_more"
-                    android:layout_width="@dimen/k_size_touch"
+                <TextView
+                    android:id="@+id/k_hdr"
+                    android:layout_width="wrap_content"
                     android:layout_height="@dimen/k_size_touch"
-                    android:background="@null"
-                    android:contentDescription="@string/k_quick_settings"
-                    android:scaleType="center"
-                    android:src="@drawable/k_ic_more" />
+                    android:minWidth="@dimen/k_size_touch"
+                    android:gravity="center"
+                    android:paddingStart="@dimen/k_space_2"
+                    android:paddingEnd="@dimen/k_space_2"
+                    android:text="HDR"
+                    android:textColor="@color/k_ink_2"
+                    android:textSize="@dimen/k_text_mode"
+                    android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/k_settings"
@@ -100,7 +131,16 @@
                     android:src="@drawable/k_ic_tune" />
             </LinearLayout>
         </FrameLayout>
-    </FrameLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/k_top_strip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:scrollbars="none"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <!-- Zoom düğmeleri: dikey konumu kodda önizlemenin alt kenarına göre ayarlanır -->
     <LinearLayout
@@ -124,49 +164,44 @@
         android:orientation="vertical"
         android:paddingBottom="@dimen/k_space_8">
 
-        <LinearLayout
+        <!-- seçenek çipleri (Pro ayarı ya da hızlı ayar seçilince) -->
+        <HorizontalScrollView
+            android:id="@+id/k_bottom_strip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:scrollbars="none"
+            android:visibility="gone" />
+
+        <!-- Pro kontrolleri ya da yukarı kaydırınca gelen hızlı ayarlar -->
+        <LinearLayout
+            android:id="@+id/k_bottom_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingTop="@dimen/k_space_2"
-            android:paddingBottom="@dimen/k_space_2">
+            android:paddingStart="@dimen/k_space_2"
+            android:paddingEnd="@dimen/k_space_2"
+            android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/k_mode_video"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="@dimen/k_space_3"
-                android:paddingStart="@dimen/k_space_3"
-                android:paddingTop="@dimen/k_space_2"
-                android:paddingEnd="@dimen/k_space_3"
-                android:paddingBottom="@dimen/k_space_2"
-                android:letterSpacing="0.08"
-                android:text="@string/k_mode_video"
-                android:textColor="@color/k_ink_2"
-                android:textSize="@dimen/k_text_mode"
-                android:textStyle="bold" />
+        <!-- mod şeridi: seçili mod ortada -->
+        <FrameLayout
+            android:id="@+id/k_mode_bar"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/k_size_touch"
+            android:clipChildren="true">
 
-            <TextView
-                android:id="@+id/k_mode_photo"
+            <LinearLayout
+                android:id="@+id/k_modes"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/k_space_3"
-                android:paddingStart="@dimen/k_space_3"
-                android:paddingTop="@dimen/k_space_2"
-                android:paddingEnd="@dimen/k_space_3"
-                android:paddingBottom="@dimen/k_space_2"
-                android:letterSpacing="0.08"
-                android:text="@string/k_mode_photo"
-                android:textColor="@color/k_accent"
-                android:textSize="@dimen/k_text_mode"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </FrameLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="@dimen/k_size_shutter"
-            android:layout_marginTop="@dimen/k_space_2"
             android:paddingStart="@dimen/k_space_6"
             android:paddingEnd="@dimen/k_space_6">
 

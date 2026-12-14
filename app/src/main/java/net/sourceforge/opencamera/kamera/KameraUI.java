@@ -1,14 +1,13 @@
 package net.sourceforge.opencamera.kamera;
 
-import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.preference.PreferenceManager;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -18,60 +17,79 @@ import android.view.OrientationEventListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.animation.PathInterpolator;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
+
 import net.sourceforge.opencamera.MainActivity;
 import net.sourceforge.opencamera.MyDebug;
-import net.sourceforge.opencamera.PreferenceKeys;
 import net.sourceforge.opencamera.R;
-import net.sourceforge.opencamera.cameracontroller.CameraController;
 import net.sourceforge.opencamera.preview.Preview;
-import net.sourceforge.opencamera.preview.VideoProfile;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /** Kamera ana ekranı: Open Camera'nın düğmelerinin yerine geçen katman.
  *  Stil: https://claude.ai/artifact/2xKqqZp5PWQuATTcm8ksba
  *
- *  Kamera mantığına dokunmaz; MainActivity'nin mevcut clicked...() metotlarını çağırır ve
- *  durumu (mod, kayıt, flaş, zoom, en-boy oranı) kısa aralıklarla Preview'dan okur.
+ *  Düzen:
+ *  - Üst şerit: flaş, süre, oran/çözünürlük, HDR, ayarlar. Birine dokununca seçenekleri hemen
+ *    altında tek satır çip olarak açılır; seçince kapanır (sırayla dolaşma yok).
+ *  - Önizlemede yukarı kaydır: aynı hızlı ayarlar başparmağın yanında, mod şeridinin üstünde açılır.
+ *    Aşağı kaydır ya da önizlemeye dokun: kapanır.
+ *  - Önizlemede sağa/sola kaydır ya da mod adına dokun: mod değişir (Gece, Fotoğraf, Video, Pro…).
+ *  - Pro modda pozlama, ISO, hız, beyaz dengesi ve odak alt satırda; dokununca çipleri açılır.
  */
 public class KameraUI {
     private static final String TAG = "KameraUI";
     private static final long TICK_MS = 200;
+
+    public static final int TOUCH_PASS = 0;
+    public static final int TOUCH_CONSUME = 1;
+    public static final int TOUCH_START_CONSUME = 2;
 
     private final MainActivity main;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final float density;
     private final int colorInk;
     private final int colorInk2;
+    private final int colorInk3;
     private final int colorAccent;
+    private final int colorAccentInk;
+    private final int colorSurface2;
+    private final int colorLine;
+    private final PathInterpolator easing = new PathInterpolator(0.2f, 0f, 0f, 1f);
+
+    private final Options options;
+    private final Modes modes;
 
     private View root;
     private View topbar;
     private View bottom;
+    private View topLeft;
     private View topRight;
     private View rec;
-    private View modeRow;
     private LinearLayout zoomRow;
     private ImageButton flash;
-    private ImageButton more;
+    private TextView timer;
+    private TextView hdr;
     private ImageButton settings;
     private ImageButton flip;
     private TextView ratio;
     private TextView recTime;
-    private TextView modePhoto;
-    private TextView modeVideo;
     private ImageView thumb;
     private ShutterView shutter;
-    private QuickPanel quickPanel;
+    private HorizontalScrollView topStrip;
+    private HorizontalScrollView bottomStrip;
+    private LinearLayout bottomRow;
+    private View modeBar;
+    private LinearLayout modesRow;
 
     private int bottomBasePadding;
     private boolean running;
@@ -81,6 +99,22 @@ public class KameraUI {
     private final List<Float> zoomStops = new ArrayList<>();
     private String zoomStopsKey = "";
     private String lastFlashValue = "";
+
+    // açık olan şeritler
+    private Options.Kind topKind;      // üst şeritte açık ayar
+    private boolean quickOpen;         // yukarı kaydırınca gelen hızlı ayar satırı
+    private Options.Kind quickKind;    // hızlı ayar satırında açık ayar
+    private Options.Kind proKind;      // Pro satırında açık ayar
+    private List<String> rowKeys = new ArrayList<>();
+    private List<Modes.Mode> shownModes = new ArrayList<>();
+    private Modes.Mode shownMode;
+
+    private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            closeAll();
+        }
+    };
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -102,7 +136,17 @@ public class KameraUI {
         this.density = main.getResources().getDisplayMetrics().density;
         this.colorInk = main.getResources().getColor(R.color.k_ink, null);
         this.colorInk2 = main.getResources().getColor(R.color.k_ink_2, null);
+        this.colorInk3 = main.getResources().getColor(R.color.k_ink_3, null);
         this.colorAccent = main.getResources().getColor(R.color.k_accent, null);
+        this.colorAccentInk = main.getResources().getColor(R.color.k_accent_ink, null);
+        this.colorSurface2 = main.getResources().getColor(R.color.k_surface_2, null);
+        this.colorLine = main.getResources().getColor(R.color.k_line, null);
+        this.options = new Options(main);
+        this.modes = new Modes(main, options);
+    }
+
+    private int dp(float v) {
+        return (int)(v * density + 0.5f);
     }
 
     /** onCreate'te, setContentView'dan sonra çağrılır. */
@@ -113,45 +157,50 @@ public class KameraUI {
 
         topbar = root.findViewById(R.id.k_topbar);
         bottom = root.findViewById(R.id.k_bottom);
+        topLeft = root.findViewById(R.id.k_top_left);
         topRight = root.findViewById(R.id.k_top_right);
         rec = root.findViewById(R.id.k_rec);
         recTime = root.findViewById(R.id.k_rec_time);
         zoomRow = root.findViewById(R.id.k_zoom_row);
         flash = root.findViewById(R.id.k_flash);
-        more = root.findViewById(R.id.k_more);
+        timer = root.findViewById(R.id.k_timer);
+        hdr = root.findViewById(R.id.k_hdr);
         settings = root.findViewById(R.id.k_settings);
         flip = root.findViewById(R.id.k_flip);
         ratio = root.findViewById(R.id.k_ratio);
-        modePhoto = root.findViewById(R.id.k_mode_photo);
-        modeVideo = root.findViewById(R.id.k_mode_video);
-        modeRow = (View)modePhoto.getParent();
         thumb = root.findViewById(R.id.k_thumb);
         shutter = root.findViewById(R.id.k_shutter);
+        topStrip = root.findViewById(R.id.k_top_strip);
+        bottomStrip = root.findViewById(R.id.k_bottom_strip);
+        bottomRow = root.findViewById(R.id.k_bottom_row);
+        modeBar = root.findViewById(R.id.k_mode_bar);
+        modesRow = root.findViewById(R.id.k_modes);
         bottomBasePadding = bottom.getPaddingBottom();
 
         thumb.setClipToOutline(true);
 
         shutter.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            closeAll();
             main.clickedTakePhoto(null);
         });
-        flash.setOnClickListener(v -> {
-            main.clickedCycleFlash(null);
-            refreshFlash();
+        flash.setOnClickListener(v -> toggleTop(Options.Kind.FLASH));
+        timer.setOnClickListener(v -> toggleTop(Options.Kind.TIMER));
+        ratio.setOnClickListener(v -> toggleTop(main.getPreview().isVideo() ? Options.Kind.VIDEO_RES : Options.Kind.RATIO));
+        hdr.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            closeAll();
+            modes.setHdr(!modes.hdrOn());
         });
-        more.setOnClickListener(v -> quickPanel.toggle());
-        settings.setOnClickListener(v -> main.clickedSettings(null));
-        flip.setOnClickListener(v -> main.clickedSwitchCamera(null));
+        settings.setOnClickListener(v -> {
+            closeAll();
+            main.clickedSettings(null);
+        });
+        flip.setOnClickListener(v -> {
+            closeAll();
+            main.clickedSwitchCamera(null);
+        });
         thumb.setOnClickListener(v -> main.clickedGallery(null));
-        modePhoto.setOnClickListener(v -> {
-            if( main.getPreview().isVideo() && !main.getPreview().isVideoRecording() )
-                main.clickedSwitchVideo(null);
-        });
-        modeVideo.setOnClickListener(v -> {
-            if( !main.getPreview().isVideo() )
-                main.clickedSwitchVideo(null);
-        });
-        ratio.setOnClickListener(v -> cycleAspectRatio());
         zoomRow.setOnTouchListener(this::onZoomTouch);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -171,9 +220,10 @@ public class KameraUI {
         });
         root.requestApplyInsets();
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionZoomRow());
+        bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionZoomRow());
+        modeBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> centerModes(false));
 
-        quickPanel = new QuickPanel(main);
-        quickPanel.attach(); // ana katmanın üstünde
+        main.getOnBackPressedDispatcher().addCallback(main, backCallback);
 
         orientationListener = new OrientationEventListener(main) {
             @Override
@@ -208,10 +258,10 @@ public class KameraUI {
     public void onPause() {
         running = false;
         handler.removeCallbacks(tick);
-        if( quickPanel != null )
-            quickPanel.onPause();
         if( orientationListener != null )
             orientationListener.disable();
+        if( root != null )
+            closeAll();
     }
 
     public View getThumbnailView() {
@@ -230,7 +280,6 @@ public class KameraUI {
         Preview preview = main.getPreview();
         if( preview == null )
             return;
-        quickPanel.onTick();
         boolean hidden = main.isCameraInBackground();
         root.setVisibility(hidden ? View.GONE : View.VISIBLE);
         if( hidden )
@@ -238,37 +287,41 @@ public class KameraUI {
 
         boolean video = preview.isVideo();
         boolean recording = preview.isVideoRecording();
+        Modes.Mode mode = modes.current();
 
         shutter.setState(recording ? ShutterView.State.RECORDING : video ? ShutterView.State.VIDEO : ShutterView.State.PHOTO);
-        modePhoto.setTextColor(video ? colorInk2 : colorAccent);
-        modeVideo.setTextColor(video ? colorAccent : colorInk2);
+
+        if( recording && anythingOpen() )
+            closeAll();
 
         // kayıt sırasında sadece kayıt süresi ve deklanşör kalır
         int normal = recording ? View.INVISIBLE : View.VISIBLE;
-        ratio.setVisibility(normal);
+        topLeft.setVisibility(normal);
         topRight.setVisibility(normal);
-        modeRow.setVisibility(normal);
+        modeBar.setVisibility(normal);
         thumb.setVisibility(normal);
         flip.setVisibility(normal);
         rec.setVisibility(recording ? View.VISIBLE : View.GONE);
         if( recording )
             recTime.setText(formatDuration(preview.getVideoTime(false)));
 
-        more.setImageTintList(ColorStateList.valueOf(quickPanel.isOpen() ? colorAccent : colorInk));
-
-        if( recording )
-            flash.setVisibility(View.INVISIBLE);
-        else
+        if( !recording ) {
             refreshFlash();
-        refreshAspectRatio(preview, video);
+            refreshTimer(mode);
+            refreshHdr(mode);
+            refreshModes(mode);
+        }
+        refreshRatio(preview, video, mode, recording);
+        refreshBottomRow(mode);
         refreshZoom(preview, recording);
+        backCallback.setEnabled(anythingOpen());
     }
 
     private void refreshFlash() {
         Preview preview = main.getPreview();
         String value = preview.supportsFlash() ? preview.getCurrentFlashValue() : null;
-        if( value == null ) {
-            flash.setVisibility(View.INVISIBLE);
+        if( value == null || options.flash() == null ) {
+            flash.setVisibility(View.GONE);
             lastFlashValue = "";
             return;
         }
@@ -304,104 +357,586 @@ public class KameraUI {
         flash.setImageTintList(ColorStateList.valueOf(on ? colorAccent : colorInk));
     }
 
-    // ---- en-boy oranı ----
+    private void refreshTimer(Modes.Mode mode) {
+        boolean show = mode != Modes.Mode.PANORAMA;
+        timer.setVisibility(show ? View.VISIBLE : View.GONE);
+        if( !show )
+            return;
+        String v = options.timerValue();
+        boolean on = !v.equals("0");
+        String text = "";
+        if( on ) {
+            String label = Options.secondsLabel(v); // "3 sn" -> "3"
+            text = label.endsWith(" sn") ? label.substring(0, label.length() - 3) : label;
+        }
+        if( !text.contentEquals(timer.getText()) )
+            timer.setText(text);
+        int c = on ? colorAccent : colorInk;
+        timer.setTextColor(c);
+        timer.setCompoundDrawableTintList(ColorStateList.valueOf(c));
+        timer.setPaddingRelative(on ? dp(8) : 0, 0, on ? dp(8) : 0, 0);
+    }
 
-    private void refreshAspectRatio(Preview preview, boolean video) {
-        String label = null;
+    private void refreshHdr(Modes.Mode mode) {
+        boolean show = mode == Modes.Mode.PHOTO && modes.hdrAvailable();
+        hdr.setVisibility(show ? View.VISIBLE : View.GONE);
+        if( show )
+            hdr.setTextColor(modes.hdrOn() ? colorAccent : colorInk2);
+    }
+
+    private void refreshRatio(Preview preview, boolean video, Modes.Mode mode, boolean recording) {
+        String label = "";
         try {
-            if( video ) {
-                VideoProfile profile = preview.getVideoProfile();
-                if( profile != null )
-                    label = aspectLabel(profile.videoFrameWidth, profile.videoFrameHeight);
-            }
-            else {
-                CameraController.Size size = preview.getCurrentPictureSize();
-                if( size != null )
-                    label = aspectLabel(size.width, size.height);
-            }
+            if( mode != Modes.Mode.PANORAMA )
+                label = video ? options.currentVideoRes() : options.currentRatio();
         }
         catch(RuntimeException e) {
-            MyDebug.logStackTrace(TAG, "aspect ratio failed", e);
+            MyDebug.logStackTrace(TAG, "ratio failed", e);
         }
-        if( label == null )
-            label = "";
+        boolean show = !recording && !label.isEmpty();
+        ratio.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
         if( !label.contentEquals(ratio.getText()) )
             ratio.setText(label);
+        Options.Kind k = video ? Options.Kind.VIDEO_RES : Options.Kind.RATIO;
+        ratio.setTextColor(topKind == k ? colorAccent : colorInk);
     }
 
-    private static String aspectLabel(int w, int h) {
-        if( w <= 0 || h <= 0 )
-            return null;
-        double r = Math.max(w, h) / (double)Math.min(w, h);
-        if( Math.abs(r - 4.0/3.0) < 0.03 )
-            return "4:3";
-        if( Math.abs(r - 16.0/9.0) < 0.05 )
-            return "16:9";
-        if( Math.abs(r - 1.0) < 0.03 )
-            return "1:1";
-        if( Math.abs(r - 3.0/2.0) < 0.03 )
-            return "3:2";
-        if( Math.abs(r - 2.0) < 0.05 )
-            return "2:1";
-        return String.format(Locale.US, "%.2f:1", r);
+    // ---- seçenek şeritleri ----
+
+    private boolean anythingOpen() {
+        return topKind != null || quickOpen || proKind != null;
     }
 
-    /** Fotoğraf modunda en-boy oranını sırayla değiştirir (4:3 → 16:9 → 1:1 …).
-     *  Yeni oranda, şu anki çözünürlüğe en yakın megapiksel seçilir.
-     */
-    private void cycleAspectRatio() {
-        Preview preview = main.getPreview();
-        if( preview.isVideo() || preview.isTakingPhotoOrOnTimer() )
-            return;
-        CameraController.Size current = preview.getCurrentPictureSize();
-        List<CameraController.Size> sizes = preview.getSupportedPictureSizes(true);
-        if( current == null || sizes == null || sizes.isEmpty() )
-            return;
+    private void closeAll() {
+        topKind = null;
+        quickOpen = false;
+        quickKind = null;
+        proKind = null;
+        topStrip.setVisibility(View.GONE);
+        bottomStrip.setVisibility(View.GONE);
+        refreshBottomRowSafe();
+        backCallback.setEnabled(false);
+    }
 
-        Map<String, List<CameraController.Size>> groups = new LinkedHashMap<>();
-        for(String preferred : new String[]{"4:3", "16:9", "1:1"})
-            groups.put(preferred, new ArrayList<>());
-        for(CameraController.Size s : sizes) {
-            String label = aspectLabel(s.width, s.height);
-            if( label == null )
+    private void refreshBottomRowSafe() {
+        try {
+            refreshBottomRow(modes.current());
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "bottom row failed", e);
+        }
+    }
+
+    /** Üst şeritteki bir ayara dokunuldu: seçenekleri şeridin hemen altında aç ya da kapat. */
+    private void toggleTop(Options.Kind kind) {
+        if( main.getPreview().isVideoRecording() )
+            return;
+        boolean wasOpen = topKind == kind;
+        closeAll();
+        if( wasOpen )
+            return;
+        List<Options.Group> groups = groupsFor(kind);
+        if( groups.isEmpty() )
+            return;
+        topKind = kind;
+        fillStrip(topStrip, groups, true);
+        topStrip.setVisibility(View.VISIBLE);
+        backCallback.setEnabled(true);
+        refreshRatio(main.getPreview(), main.getPreview().isVideo(), modes.current(), false);
+    }
+
+    private List<Options.Group> groupsFor(Options.Kind kind) {
+        List<Options.Group> list = new ArrayList<>();
+        Options.Group g = options.group(kind);
+        if( g != null )
+            list.add(g);
+        if( kind == Options.Kind.RATIO ) {
+            Options.Group mp = options.megapixel();
+            if( mp != null )
+                list.add(mp);
+        }
+        return list;
+    }
+
+    private GradientDrawable roundRect(int color, float radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private TextView makeChip(String label, boolean selected) {
+        TextView chip = new TextView(main);
+        chip.setText(label);
+        chip.setGravity(Gravity.CENTER);
+        chip.setSingleLine(true);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chip.setFontFeatureSettings("tnum");
+        chip.setPadding(dp(12), 0, dp(12), 0);
+        chip.setMinWidth(dp(48));
+        setChipSelected(chip, selected);
+        return chip;
+    }
+
+    private void setChipSelected(TextView chip, boolean selected) {
+        chip.setSelected(selected);
+        chip.setTextColor(selected ? colorAccentInk : colorInk);
+        chip.setBackground(roundRect(selected ? colorAccent : colorSurface2, dp(18)));
+    }
+
+    /** Çipleri tek satıra dizer; gruplar arasında ince çizgi. closeAfterPick: seçince şerit kapanır. */
+    private void fillStrip(HorizontalScrollView host, List<Options.Group> groups, boolean closeAfterPick) {
+        host.removeAllViews();
+        LinearLayout row = new LinearLayout(main);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(dp(16), dp(6), dp(16), dp(6));
+        View firstSelected = null;
+        for(int gi = 0; gi < groups.size(); gi++) {
+            final Options.Group g = groups.get(gi);
+            if( gi > 0 ) {
+                View line = new View(main);
+                line.setBackgroundColor(colorLine);
+                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(1), dp(20));
+                llp.setMarginStart(dp(12));
+                llp.setMarginEnd(dp(4));
+                row.addView(line, llp);
+            }
+            final List<TextView> chips = new ArrayList<>();
+            for(int i = 0; i < g.size(); i++) {
+                final int index = i;
+                TextView chip = makeChip(g.labels.get(i), i == g.selected);
+                chips.add(chip);
+                if( i == g.selected && firstSelected == null )
+                    firstSelected = chip;
+                chip.setOnClickListener(v -> {
+                    if( v.isSelected() ) {
+                        if( closeAfterPick )
+                            closeAll();
+                        return;
+                    }
+                    v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    for(TextView c : chips)
+                        setChipSelected(c, c == v);
+                    try {
+                        options.apply(g.kind, g.values.get(index));
+                    }
+                    catch(RuntimeException e) {
+                        MyDebug.logStackTrace(TAG, "apply failed", e);
+                    }
+                    if( closeAfterPick ) {
+                        // seçim görünsün, sonra kapansın
+                        handler.postDelayed(this::closeStripsAfterPick, 120);
+                    }
+                    refreshBottomRowSafe();
+                });
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+                if( row.getChildCount() > 0 )
+                    clp.setMarginStart(dp(8));
+                row.addView(chip, clp);
+            }
+        }
+        host.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        host.scrollTo(0, 0);
+        final View sel = firstSelected;
+        if( sel != null ) {
+            host.post(() -> {
+                int x = sel.getLeft() - (host.getWidth() - sel.getWidth()) / 2;
+                host.scrollTo(Math.max(0, x), 0);
+            });
+        }
+    }
+
+    /** Elle ISO açıkken pozlamaya dokunulunca: açıklama + tek dokunuşla otomatiğe dönüş. */
+    private void fillEvLockedStrip(HorizontalScrollView host) {
+        host.removeAllViews();
+        LinearLayout row = new LinearLayout(main);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(dp(16), dp(6), dp(16), dp(6));
+        TextView note = new TextView(main);
+        note.setText("ISO elle ayarlıyken parlaklığı Hız belirler");
+        note.setTextColor(colorInk2);
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        row.addView(note);
+        TextView chip = makeChip("ISO: Oto", false);
+        chip.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            options.applyIso(Options.AUTO);
+            proKind = null;
+            bottomStrip.setVisibility(View.GONE);
+            refreshBottomRowSafe();
+        });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+        clp.setMarginStart(dp(12));
+        row.addView(chip, clp);
+        host.addView(row);
+    }
+
+    private void closeStripsAfterPick() {
+        if( topKind != null ) {
+            topKind = null;
+            topStrip.setVisibility(View.GONE);
+        }
+        if( quickKind != null ) {
+            quickKind = null;
+            bottomStrip.setVisibility(View.GONE);
+        }
+        refreshBottomRowSafe();
+        backCallback.setEnabled(anythingOpen());
+    }
+
+    // ---- alt satır: hızlı ayarlar (yukarı kaydırınca) ya da Pro kontrolleri ----
+
+    private static final String K_HDR = "HDR";
+
+    private List<String> quickKeys(Modes.Mode mode) {
+        List<String> keys = new ArrayList<>();
+        if( options.flash() != null )
+            keys.add(Options.Kind.FLASH.name());
+        if( mode != Modes.Mode.PANORAMA ) {
+            keys.add(Options.Kind.TIMER.name());
+            keys.add(mode == Modes.Mode.VIDEO ? Options.Kind.VIDEO_RES.name() : Options.Kind.RATIO.name());
+        }
+        if( mode == Modes.Mode.PHOTO && modes.hdrAvailable() )
+            keys.add(K_HDR);
+        return keys;
+    }
+
+    private List<String> proKeys() {
+        List<String> keys = new ArrayList<>();
+        Preview p = main.getPreview();
+        if( p.supportsExposures() )
+            keys.add(Options.Kind.EV.name());
+        if( options.supportsManualExposure() ) {
+            keys.add(Options.Kind.ISO.name());
+            if( p.supportsExposureTime() )
+                keys.add(Options.Kind.SHUTTER.name());
+        }
+        if( options.whiteBalance() != null )
+            keys.add(Options.Kind.WB.name());
+        if( options.focus() != null )
+            keys.add(Options.Kind.FOCUS.name());
+        return keys;
+    }
+
+    private static String keyLabel(String key) {
+        switch( key ) {
+            case "FLASH": return "Flaş";
+            case "TIMER": return "Süre";
+            case "RATIO": return "Oran";
+            case "VIDEO_RES": return "Kalite";
+            case "HDR": return "HDR";
+            case "EV": return "Pozlama";
+            case "ISO": return "ISO";
+            case "SHUTTER": return "Hız";
+            case "WB": return "Beyaz";
+            case "FOCUS": return "Odak";
+            default: return key;
+        }
+    }
+
+    private String keyValue(String key) {
+        if( K_HDR.equals(key) )
+            return modes.hdrOn() ? "Açık" : "Kapalı";
+        return options.valueLabel(Options.Kind.valueOf(key));
+    }
+
+    private void refreshBottomRow(Modes.Mode mode) {
+        boolean recording = main.getPreview().isVideoRecording();
+        List<String> keys;
+        Options.Kind active;
+        if( recording ) {
+            keys = new ArrayList<>();
+            active = null;
+        }
+        else if( quickOpen ) {
+            keys = quickKeys(mode);
+            active = quickKind;
+        }
+        else if( mode == Modes.Mode.PRO ) {
+            keys = proKeys();
+            active = proKind;
+        }
+        else {
+            keys = new ArrayList<>();
+            active = null;
+        }
+        if( keys.isEmpty() ) {
+            bottomRow.setVisibility(View.GONE);
+            rowKeys = keys;
+            return;
+        }
+        if( !keys.equals(rowKeys) ) {
+            rowKeys = keys;
+            bottomRow.removeAllViews();
+            for(String key : keys) {
+                LinearLayout item = new LinearLayout(main);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setGravity(Gravity.CENTER);
+                item.setTag(key);
+                TextView label = new TextView(main);
+                label.setText(keyLabel(key));
+                label.setTextColor(colorInk2);
+                label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                label.setSingleLine(true);
+                TextView value = new TextView(main);
+                value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                value.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                value.setFontFeatureSettings("tnum");
+                value.setSingleLine(true);
+                item.addView(label);
+                item.addView(value);
+                item.setOnClickListener(v -> onRowItem(key));
+                bottomRow.addView(item, new LinearLayout.LayoutParams(0, dp(52), 1f));
+            }
+        }
+        bottomRow.setVisibility(View.VISIBLE);
+        boolean evLocked = !options.isoAuto();
+        for(int i = 0; i < bottomRow.getChildCount(); i++) {
+            LinearLayout item = (LinearLayout)bottomRow.getChildAt(i);
+            String key = (String)item.getTag();
+            TextView value = (TextView)item.getChildAt(1);
+            String text = keyValue(key);
+            if( !text.contentEquals(value.getText()) )
+                value.setText(text);
+            boolean isActive = active != null && active.name().equals(key);
+            boolean disabled = key.equals("EV") && evLocked;
+            value.setTextColor(isActive ? colorAccent : disabled ? colorInk3 : colorInk);
+            ((TextView)item.getChildAt(0)).setTextColor(isActive ? colorAccent : colorInk2);
+        }
+    }
+
+    private void onRowItem(String key) {
+        Preview p = main.getPreview();
+        if( p.isVideoRecording() )
+            return;
+        bottomRow.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        if( K_HDR.equals(key) ) {
+            modes.setHdr(!modes.hdrOn());
+            refreshBottomRowSafe();
+            return;
+        }
+        Options.Kind kind = Options.Kind.valueOf(key);
+        if( quickOpen ) {
+            quickKind = quickKind == kind ? null : kind;
+            showBottomStrip(quickKind, true);
+        }
+        else {
+            proKind = proKind == kind ? null : kind;
+            showBottomStrip(proKind, false);
+        }
+        refreshBottomRowSafe();
+        backCallback.setEnabled(anythingOpen());
+    }
+
+    private void showBottomStrip(Options.Kind kind, boolean closeAfterPick) {
+        if( kind == null ) {
+            bottomStrip.setVisibility(View.GONE);
+            return;
+        }
+        if( kind == Options.Kind.EV && !options.isoAuto() ) {
+            fillEvLockedStrip(bottomStrip);
+        }
+        else {
+            List<Options.Group> groups = groupsFor(kind);
+            if( groups.isEmpty() ) {
+                bottomStrip.setVisibility(View.GONE);
+                return;
+            }
+            fillStrip(bottomStrip, groups, closeAfterPick);
+        }
+        bottomStrip.setVisibility(View.VISIBLE);
+    }
+
+    private void openQuick() {
+        if( main.getPreview().isVideoRecording() )
+            return;
+        topKind = null;
+        topStrip.setVisibility(View.GONE);
+        proKind = null;
+        quickKind = null;
+        bottomStrip.setVisibility(View.GONE);
+        quickOpen = true;
+        refreshBottomRowSafe();
+        backCallback.setEnabled(true);
+    }
+
+    // ---- mod şeridi ----
+
+    private void refreshModes(Modes.Mode mode) {
+        List<Modes.Mode> list = modes.available();
+        if( !list.equals(shownModes) ) {
+            shownModes = new ArrayList<>(list);
+            modesRow.removeAllViews();
+            for(Modes.Mode m : list) {
+                TextView t = new TextView(main);
+                t.setText(m.label);
+                t.setTag(m);
+                t.setGravity(Gravity.CENTER);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_PX, main.getResources().getDimension(R.dimen.k_text_mode));
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                t.setLetterSpacing(0.08f);
+                t.setPadding(dp(12), 0, dp(12), 0);
+                t.setOnClickListener(v -> selectMode(m));
+                modesRow.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            shownMode = null;
+        }
+        if( mode != shownMode ) {
+            boolean animate = shownMode != null;
+            shownMode = mode;
+            for(int i = 0; i < modesRow.getChildCount(); i++) {
+                TextView t = (TextView)modesRow.getChildAt(i);
+                t.setTextColor(t.getTag() == mode ? colorAccent : colorInk2);
+            }
+            if( mode != Modes.Mode.PRO )
+                proKind = null;
+            modesRow.post(() -> centerModes(animate));
+        }
+    }
+
+    /** Seçili mod adı ekranın ortasına gelecek şekilde şeridi kaydırır. */
+    private void centerModes(boolean animate) {
+        if( shownMode == null || modeBar.getWidth() == 0 )
+            return;
+        for(int i = 0; i < modesRow.getChildCount(); i++) {
+            View t = modesRow.getChildAt(i);
+            if( t.getTag() != shownMode )
                 continue;
-            List<CameraController.Size> g = groups.get(label);
-            if( g == null ) {
-                g = new ArrayList<>();
-                groups.put(label, g);
-            }
-            g.add(s);
-        }
-        List<String> labels = new ArrayList<>();
-        for(Map.Entry<String, List<CameraController.Size>> e : groups.entrySet()) {
-            if( !e.getValue().isEmpty() )
-                labels.add(e.getKey());
-        }
-        if( labels.size() < 2 )
+            if( t.getWidth() == 0 )
+                return;
+            float target = modeBar.getWidth() / 2f - (t.getLeft() + t.getWidth() / 2f);
+            if( animate )
+                modesRow.animate().translationX(target).setDuration(220).setInterpolator(easing).start();
+            else
+                modesRow.setTranslationX(target);
             return;
-        String currentLabel = aspectLabel(current.width, current.height);
-        int idx = labels.indexOf(currentLabel);
-        String next = labels.get((idx + 1) % labels.size());
+        }
+    }
 
-        double currentMp = Math.log((double)current.width * current.height);
-        CameraController.Size best = null;
-        double bestDiff = Double.MAX_VALUE;
-        for(CameraController.Size s : groups.get(next)) {
-            double diff = Math.abs(Math.log((double)s.width * s.height) - currentMp);
-            if( diff < bestDiff ) {
-                bestDiff = diff;
-                best = s;
+    private void selectMode(Modes.Mode m) {
+        Preview p = main.getPreview();
+        if( p.isVideoRecording() || p.isTakingPhotoOrOnTimer() || m == modes.current() )
+            return;
+        modeBar.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        closeAll();
+        try {
+            modes.switchTo(m);
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "mode switch failed", e);
+        }
+        refresh();
+    }
+
+    private void stepMode(int dir) {
+        List<Modes.Mode> list = modes.available();
+        int idx = list.indexOf(modes.current());
+        int next = idx + dir;
+        if( idx < 0 || next < 0 || next >= list.size() )
+            return;
+        selectMode(list.get(next));
+    }
+
+    // ---- önizleme hareketleri (MainActivity.dispatchTouchEvent'ten) ----
+
+    private int gState; // 0: yok, 1: izleniyor (önizlemeye geçiyor), 2: bizde, 3: bırakıldı
+    private float gx, gy;
+    private boolean closeOnUp;
+
+    private boolean inPreviewZone(float x, float y) {
+        int[] loc = new int[2];
+        topbar.getLocationOnScreen(loc);
+        float top = loc[1] + topbar.getHeight();
+        bottom.getLocationOnScreen(loc);
+        float bot = loc[1];
+        if( y <= top || y >= bot )
+            return false;
+        if( zoomRow.getVisibility() == View.VISIBLE ) {
+            zoomRow.getLocationOnScreen(loc);
+            float pad = dp(8);
+            if( x >= loc[0] - pad && x <= loc[0] + zoomRow.getWidth() + pad
+                    && y >= loc[1] - pad && y <= loc[1] + zoomRow.getHeight() + pad )
+                return false;
+        }
+        return true;
+    }
+
+    public int onActivityTouch(MotionEvent e) {
+        if( root == null || root.getVisibility() != View.VISIBLE )
+            return TOUCH_PASS;
+        switch( e.getActionMasked() ) {
+            case MotionEvent.ACTION_DOWN:
+                gState = 0;
+                if( !inPreviewZone(e.getRawX(), e.getRawY()) )
+                    return TOUCH_PASS;
+                gx = e.getRawX();
+                gy = e.getRawY();
+                if( anythingOpen() ) {
+                    // açık bir şerit varken önizlemeye dokunmak sadece kapatır (odaklamaz)
+                    gState = 2;
+                    closeOnUp = true;
+                    return TOUCH_CONSUME;
+                }
+                if( main.getPreview().isVideoRecording() )
+                    return TOUCH_PASS;
+                gState = 1;
+                return TOUCH_PASS;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if( gState == 1 )
+                    gState = 3; // iki parmak: zoom önizlemenin
+                return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
+            case MotionEvent.ACTION_MOVE:
+                if( gState == 1 ) {
+                    float dx = e.getRawX() - gx;
+                    float dy = e.getRawY() - gy;
+                    if( Math.hypot(dx, dy) > dp(16) ) {
+                        gState = 2;
+                        closeOnUp = false;
+                        return TOUCH_START_CONSUME;
+                    }
+                    return TOUCH_PASS;
+                }
+                return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
+            case MotionEvent.ACTION_UP:
+                if( gState == 2 ) {
+                    gState = 0;
+                    onSwipe(e.getRawX() - gx, e.getRawY() - gy);
+                    return TOUCH_CONSUME;
+                }
+                gState = 0;
+                return TOUCH_PASS;
+            case MotionEvent.ACTION_CANCEL:
+                if( gState == 2 ) {
+                    gState = 0;
+                    return TOUCH_CONSUME;
+                }
+                gState = 0;
+                return TOUCH_PASS;
+            default:
+                return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
+        }
+    }
+
+    private void onSwipe(float dx, float dy) {
+        float min = dp(48);
+        if( Math.abs(dy) > Math.abs(dx) * 1.2f && Math.abs(dy) > min ) {
+            if( dy < 0 ) {
+                if( !quickOpen )
+                    openQuick();
+            }
+            else {
+                closeAll();
             }
         }
-        if( best == null )
-            return;
-        if( MyDebug.LOG )
-            Log.d(TAG, "aspect ratio -> " + next + " " + best.width + "x" + best.height);
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(main);
-        prefs.edit().putString(PreferenceKeys.getResolutionPreferenceKey(preview.getCameraId(), main.getApplicationInterface().getCameraIdSPhysicalPref()),
-                best.width + " " + best.height).apply();
-        ratio.setText(next);
-        main.updateForSettings(true, "");
+        else if( Math.abs(dx) > Math.abs(dy) * 1.2f && Math.abs(dx) > min ) {
+            stepMode(dx < 0 ? 1 : -1);
+        }
+        else if( closeOnUp ) {
+            closeAll();
+        }
     }
 
     // ---- zoom ----
@@ -586,7 +1121,7 @@ public class KameraUI {
 
     private void applyUiRotation() {
         float target = uiRotationDegrees();
-        View[] views = {flash, ratio, more, settings, thumb, flip, rec};
+        View[] views = {flash, timer, ratio, hdr, settings, thumb, flip, rec};
         for(View view : views)
             rotateTo(view, target);
         for(int i = 0; i < zoomRow.getChildCount(); i++)

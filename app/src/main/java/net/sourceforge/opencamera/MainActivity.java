@@ -2435,6 +2435,25 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         return this.preloaded_bitmap_resources.get(resource);
     }
 
+    /** Kamera: önizlemedeki kaydırma hareketleri (mod değiştirme, hızlı ayarlar) önce yeni arayüze gider. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if( kameraUI != null ) {
+            int result = kameraUI.onActivityTouch(ev);
+            if( result == net.sourceforge.opencamera.kamera.KameraUI.TOUCH_START_CONSUME ) {
+                // hareket artık bizim: önizlemeye dokunmanın iptal edildiğini bildir (odaklamasın)
+                MotionEvent cancel = MotionEvent.obtain(ev);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                return true;
+            }
+            if( result == net.sourceforge.opencamera.kamera.KameraUI.TOUCH_CONSUME )
+                return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     public void clickedPopupSettings(View view) {
         if( MyDebug.LOG )
             Log.d(TAG, "clickedPopupSettings");
