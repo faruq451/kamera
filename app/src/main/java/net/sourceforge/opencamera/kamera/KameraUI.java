@@ -27,6 +27,8 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 
 import net.sourceforge.opencamera.MainActivity;
+import net.sourceforge.opencamera.MyApplicationInterface;
+import net.sourceforge.opencamera.cameracontroller.CameraController;
 import net.sourceforge.opencamera.MyDebug;
 import net.sourceforge.opencamera.R;
 import net.sourceforge.opencamera.preview.Preview;
@@ -308,6 +310,49 @@ public class KameraUI {
             orientationListener.disable();
         if( root != null )
             closeAll();
+    }
+
+    /** Çekim kaydı için: hangi kamera, hangi mod, akıllı fotoğraf, sahne değerleri. */
+    public String shotContext() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            Preview p = main.getPreview();
+            CameraController cc = p.getCameraController();
+            if( cc == null )
+                return "";
+            int id = cc.getCameraId();
+            boolean front = cc.getFacing() == CameraController.Facing.FACING_FRONT;
+            Lenses l = lenses();
+            String lens = front ? "Ön" : id == l.ultraWide ? "Arka geniş açı (.6)" : id == l.main ? "Arka ana" : "Arka";
+            sb.append("Kamera: ").append(lens).append(" (id ").append(id).append(")");
+            sb.append(" · zoom ").append(String.format(java.util.Locale.US, "%.1f", p.getZoomRatio()).replace('.', ',')).append("×");
+            CameraController.Size size = p.getCurrentPictureSize();
+            if( size != null )
+                sb.append(" · ").append(size.width).append("x").append(size.height);
+            sb.append('\n');
+            MyApplicationInterface ai = main.getApplicationInterface();
+            sb.append("Mod: ").append(modes.current().label);
+            sb.append(" · Akıllı fotoğraf: ").append(modes.smartOn() ? "açık" : "kapalı");
+            sb.append(" · İşlem: ").append(ai.getPhotoMode().name());
+            if( ai.getPhotoMode() == MyApplicationInterface.PhotoMode.NoiseReduction )
+                sb.append(ai.getNRModePref() == net.sourceforge.opencamera.preview.ApplicationInterface.NRModePref.NRMODE_LOW_LIGHT ? " (düşük ışık)" : " (normal)");
+            sb.append(" · HDR: ").append(modes.hdrOn() ? "açık" : "kapalı");
+            String flash = p.getCurrentFlashValue();
+            if( flash != null )
+                sb.append(" · Flaş: ").append(flash.replace("flash_", ""));
+            sb.append('\n');
+            sb.append("Sahne:");
+            if( cc.captureResultHasIso() )
+                sb.append(" ISO ").append(cc.captureResultIso());
+            if( cc.captureResultHasExposureTime() )
+                sb.append(" · ").append(Options.formatShutter(cc.captureResultExposureTime()));
+            sb.append(" · ISO ").append(options.isoAuto() ? "oto" : "elle");
+            sb.append(" · JPEG ").append(ai.getImageQualityPref()).append('\n');
+        }
+        catch(RuntimeException e) {
+            sb.append("(ayrıntı alınamadı)\n");
+        }
+        return sb.toString();
     }
 
     public View getThumbnailView() {

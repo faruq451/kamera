@@ -369,11 +369,69 @@ public class SettingsScreen {
             if( main.getKameraUpdater() != null )
                 main.getKameraUpdater().checkNow();
         });
+        actionRow(card, "Çekim kaydı", "Her fotoğrafın süresi ve ayrıntıları. Kopyalayıp gönderebilirsin.",
+                () -> push(buildLogPage(), true));
         actionRow(card, "Gelişmiş ayarlar", "Open Camera'nın bütün ayarları.", () -> {
             close();
             main.clickedSettings(null);
         });
         return page;
+    }
+
+    private View buildLogPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Çekim kaydı", b);
+        LinearLayout body = b[0];
+        String log = ShotTimer.read(main);
+
+        LinearLayout buttons = new LinearLayout(main);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView copy = pill("Kopyala", true);
+        TextView clear = pill("Temizle", false);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        p2.setMarginStart(dp(12));
+        buttons.addView(copy, p1);
+        buttons.addView(clear, p2);
+        body.addView(buttons);
+
+        TextView text = new TextView(main);
+        text.setTextColor(log.isEmpty() ? cInk2 : cInk);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        text.setTypeface(Typeface.MONOSPACE);
+        text.setTextIsSelectable(true);
+        text.setPadding(dp(16), dp(8), dp(16), dp(24));
+        text.setText(log.isEmpty() ? "Henüz kayıt yok. Fotoğraf çektikçe buraya eklenir." : log);
+        body.addView(text);
+
+        copy.setOnClickListener(v -> {
+            String all = ShotTimer.read(main);
+            if( all.isEmpty() ) {
+                android.widget.Toast.makeText(main, "Kayıt boş.", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)main.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Kamera çekim kaydı", ShotTimer.header(versionName()) + all));
+            android.widget.Toast.makeText(main, "Kopyalandı.", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        clear.setOnClickListener(v -> {
+            ShotTimer.clear(main);
+            text.setTextColor(cInk2);
+            text.setText("Henüz kayıt yok. Fotoğraf çektikçe buraya eklenir.");
+        });
+        return page;
+    }
+
+    private TextView pill(String label, boolean primary) {
+        TextView t = new TextView(main);
+        t.setText(label);
+        t.setGravity(Gravity.CENTER);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTextColor(primary ? main.getResources().getColor(R.color.k_accent_ink, null) : cInk);
+        t.setBackground(roundRect(primary ? cAccent : cSurface1, dp(22)));
+        return t;
     }
 
     private static String intervalLabel(String v) {

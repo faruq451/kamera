@@ -4944,7 +4944,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         if( MyDebug.LOG )
             Log.d(TAG, "takePicture");
         if( !photo_snapshot && !preview.isTakingPhotoOrOnTimer() )
-            net.sourceforge.opencamera.kamera.ShotTimer.press();
+            net.sourceforge.opencamera.kamera.ShotTimer.press(kameraUI != null ? kameraUI.shotContext() : "");
 
         if( applicationInterface.getPhotoMode() == MyApplicationInterface.PhotoMode.Panorama ) {
             if( preview.isTakingPhoto() ) {

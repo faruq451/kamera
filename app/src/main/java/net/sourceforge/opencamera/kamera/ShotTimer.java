@@ -1,14 +1,29 @@
 package net.sourceforge.opencamera.kamera;
 
 import android.app.Activity;
+import android.content.Context;
+import android.os.Build;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
-/** Geçici ölçüm: bir fotoğrafın hangi adımda ne kadar sürdüğünü gösterir (yavaşlığın kaynağını bulmak için). */
+/** Geçici ölçüm: her fotoğrafın adım adım süresini ve çekim ayrıntılarını bir kayıt dosyasına yazar.
+ *  Kayıt, Ayarlar → Genel → Çekim kaydı'ndan görülüp kopyalanır.
+ */
 public final class ShotTimer {
+    private static final String FILE = "kamera_cekim_kaydi.txt";
+    private static final int MAX_BYTES = 64 * 1024;
+
     private static volatile long press, captured, ready, mergeStart, mergeEnd;
     private static volatile int frames;
+    private static volatile String context = "";
 
     private ShotTimer() {
     }
@@ -17,10 +32,12 @@ public final class ShotTimer {
         return System.currentTimeMillis();
     }
 
-    public static void press() {
+    /** @param ctx çekim ayrıntıları (kamera, mod, akıllı fotoğraf, sahne) */
+    public static void press(String ctx) {
         press = now();
         captured = ready = mergeStart = mergeEnd = 0;
         frames = 0;
+        context = ctx == null ? "" : ctx;
     }
 
     public static void captured(int n) {
@@ -54,19 +71,73 @@ public final class ShotTimer {
         if( press == 0 )
             return;
         long end = now();
+        long total = end - press;
         StringBuilder sb = new StringBuilder();
-        sb.append(frames <= 1 ? "1 kare" : frames + " kare");
+        sb.append("— ").append(new SimpleDateFormat("dd.MM HH:mm:ss", Locale.US).format(new Date(press))).append('\n');
+        sb.append(context);
+        sb.append("Süre: ").append(frames <= 1 ? "1 kare" : frames + " kare");
         if( captured != 0 )
-            sb.append("\nÇekim: ").append(sec(captured - press));
+            sb.append(" · çekim ").append(sec(captured - press));
         if( ready != 0 )
-            sb.append("\nYeni çekime hazır: ").append(sec(ready - press));
-        if( mergeStart != 0 && mergeEnd != 0 )
-            sb.append("\nBirleştirme: ").append(sec(mergeEnd - mergeStart));
+            sb.append(" · yeni çekime hazır ").append(sec(ready - press));
         if( mergeStart != 0 && captured != 0 )
-            sb.append("\nSırada bekleme: ").append(sec(mergeStart - captured));
-        sb.append("\nFotoğraf hazır: ").append(sec(end - press));
+            sb.append(" · sırada bekleme ").append(sec(mergeStart - captured));
+        if( mergeStart != 0 && mergeEnd != 0 )
+            sb.append(" · birleştirme ").append(sec(mergeEnd - mergeStart));
+        if( mergeEnd != 0 )
+            sb.append(" · kaydetme ").append(sec(end - mergeEnd));
+        sb.append(" · toplam ").append(sec(total)).append("\n\n");
         press = 0;
-        final String text = sb.toString();
-        activity.runOnUiThread(() -> Toast.makeText(activity, text, Toast.LENGTH_LONG).show());
+        final String entry = sb.toString();
+        final Context app = activity.getApplicationContext();
+        new Thread(() -> append(app, entry)).start();
+        final String toast = (frames <= 1 ? "1 kare" : frames + " kare") + " · " + sec(total) + " (kayda eklendi)";
+        activity.runOnUiThread(() -> Toast.makeText(activity, toast, Toast.LENGTH_SHORT).show());
+    }
+
+    private static synchronized void append(Context c, String entry) {
+        File f = new File(c.getFilesDir(), FILE);
+        try {
+            if( f.exists() && f.length() > MAX_BYTES ) {
+                // eskileri at: son yarıyı tut
+                String all = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+                int cut = all.indexOf("— ", all.length() / 2);
+                all = cut > 0 ? all.substring(cut) : "";
+                try(FileOutputStream out = new FileOutputStream(f, false)) {
+                    out.write(all.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            try(FileOutputStream out = new FileOutputStream(f, true)) {
+                out.write(entry.getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        catch(IOException e) {
+            // kayıt tutulamadı: ölçüm isteğe bağlı, uygulamayı etkilemesin
+        }
+    }
+
+    /** Kayıt metni (en yeni en üstte değil, çekim sırasıyla). */
+    public static synchronized String read(Context c) {
+        File f = new File(c.getFilesDir(), FILE);
+        if( !f.exists() )
+            return "";
+        try {
+            return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        }
+        catch(IOException e) {
+            return "";
+        }
+    }
+
+    public static synchronized void clear(Context c) {
+        File f = new File(c.getFilesDir(), FILE);
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+    }
+
+    /** Kopyalanan metnin başına: cihaz ve sürüm. */
+    public static String header(String version) {
+        return "Kamera çekim kaydı · sürüm " + version + "\n"
+                + "Cihaz: " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n\n";
     }
 }
