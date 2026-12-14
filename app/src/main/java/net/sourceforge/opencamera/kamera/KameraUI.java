@@ -76,18 +76,17 @@ public class KameraUI {
     private View topbar;
     private View bottom;
     private View topLeft;
-    private View topRight;
     private View rec;
     private LinearLayout zoomRow;
     private ImageButton flash;
-    private TextView timer;
+    private ImageButton timer;
     private ImageButton smart;
-    private TextView mp;
+    private ImageButton mp;
     private ImageButton menu;
     private View evHandle;
     private TextView evHandleText;
     private ImageButton flip;
-    private TextView ratio;
+    private ImageButton ratio;
     private TextView recTime;
     private ImageView thumb;
     private ShutterView shutter;
@@ -127,8 +126,6 @@ public class KameraUI {
 
     // açık olan şeritler
     private Options.Kind topKind;      // üst şeritte açık ayar
-    private boolean quickOpen;         // yukarı kaydırınca gelen hızlı ayar satırı
-    private Options.Kind quickKind;    // hızlı ayar satırında açık ayar
     private Options.Kind proKind;      // Pro satırında açık ayar
     private boolean menuOpen;          // sağ üstteki menü (HDR, ızgara, ses, ayarlar)
     private List<String> rowKeys = new ArrayList<>();
@@ -189,7 +186,6 @@ public class KameraUI {
         topbar = root.findViewById(R.id.k_topbar);
         bottom = root.findViewById(R.id.k_bottom);
         topLeft = root.findViewById(R.id.k_top_left);
-        topRight = root.findViewById(R.id.k_top_right);
         rec = root.findViewById(R.id.k_rec);
         recTime = root.findViewById(R.id.k_rec_time);
         zoomRow = root.findViewById(R.id.k_zoom_row);
@@ -551,7 +547,6 @@ public class KameraUI {
         // kayıt sırasında sadece kayıt süresi ve deklanşör kalır
         int normal = recording ? View.INVISIBLE : View.VISIBLE;
         topLeft.setVisibility(normal);
-        topRight.setVisibility(normal);
         modeBar.setVisibility(normal);
         thumb.setVisibility(normal);
         for(ImageView card : pendingCards)
@@ -633,17 +628,29 @@ public class KameraUI {
         boolean on = !v.equals("0");
         String text = "";
         if( on ) {
-            String label = Options.secondsLabel(v); // "3 sn" -> "3"
-            text = label.endsWith(" sn") ? label.substring(0, label.length() - 3) : label;
+            String label = Options.secondsLabel(v); // "3 sn" -> "3s"
+            text = (label.endsWith(" sn") ? label.substring(0, label.length() - 3) : label) + "s";
         }
-        if( !text.contentEquals(timer.getText()) )
-            timer.setText(text);
-        int c = on ? colorAccent : colorInk;
-        timer.setTextColor(c);
-        timer.setCompoundDrawableTintList(ColorStateList.valueOf(c));
-        // simge diğer düğmelerle aynı hizada: kapalıyken 48dp kutunun tam ortasında (12 + 24 + 12)
-        timer.setCompoundDrawablePadding(on ? dp(4) : 0);
-        timer.setPaddingRelative(dp(12), 0, dp(12), 0);
+        String key = on ? text : "";
+        if( key.equals(timerShown) )
+            return;
+        timerShown = key;
+        if( on ) {
+            timer.setImageTintList(null);
+            timer.setImageDrawable(new BadgeDrawable(text, colorAccent, density()));
+        }
+        else {
+            timer.setImageResource(R.drawable.k_ic_timer);
+            timer.setImageTintList(ColorStateList.valueOf(colorInk));
+        }
+    }
+
+    private String timerShown;
+    private String mpShown;
+    private String ratioShown;
+
+    private float density() {
+        return main.getResources().getDisplayMetrics().density;
     }
 
     /** Yüksek çözünürlük düğmesi: sadece telefon sunuyorsa; açıkken sarı. */
@@ -654,9 +661,12 @@ public class KameraUI {
         mp.setVisibility(label != null ? View.VISIBLE : View.GONE);
         if( label == null )
             return;
-        if( !label.contentEquals(mp.getText()) )
-            mp.setText(label);
-        mp.setTextColor(options.highResOn() ? colorAccent : colorInk2);
+        boolean on = options.highResOn();
+        String key = label + (on ? "|1" : "|0");
+        if( key.equals(mpShown) )
+            return;
+        mpShown = key;
+        mp.setImageDrawable(new BadgeDrawable(label, on ? colorAccent : colorInk, density()));
     }
 
     private void toggleHighRes() {
@@ -689,24 +699,27 @@ public class KameraUI {
             MyDebug.logStackTrace(TAG, "ratio failed", e);
         }
         boolean show = !recording && !label.isEmpty();
-        ratio.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
-        if( !label.contentEquals(ratio.getText()) )
-            ratio.setText(label);
+        ratio.setVisibility(show ? View.VISIBLE : View.GONE);
+        if( !show )
+            return;
         Options.Kind k = video ? Options.Kind.VIDEO_RES : Options.Kind.RATIO;
-        ratio.setTextColor(topKind == k ? colorAccent : colorInk);
+        boolean on = topKind == k;
+        String key = label + (on ? "|1" : "|0");
+        if( key.equals(ratioShown) )
+            return;
+        ratioShown = key;
+        ratio.setImageDrawable(new BadgeDrawable(label, on ? colorAccent : colorInk, density()));
     }
 
     // ---- seçenek şeritleri ----
 
     private boolean anythingOpen() {
-        return topKind != null || quickOpen || proKind != null || menuOpen;
+        return topKind != null || proKind != null || menuOpen;
     }
 
     private void closeAll() {
         topKind = null;
         menuOpen = false;
-        quickOpen = false;
-        quickKind = null;
         proKind = null;
         topStrip.setVisibility(View.GONE);
         bottomStrip.setVisibility(View.GONE);
@@ -879,10 +892,6 @@ public class KameraUI {
             topKind = null;
             topStrip.setVisibility(View.GONE);
         }
-        if( quickKind != null ) {
-            quickKind = null;
-            bottomStrip.setVisibility(View.GONE);
-        }
         refreshBottomRowSafe();
         backCallback.setEnabled(anythingOpen());
     }
@@ -891,21 +900,6 @@ public class KameraUI {
 
     private static final String K_HDR = "HDR";
     private static final String K_MP = "MP";
-
-    private List<String> quickKeys(Modes.Mode mode) {
-        List<String> keys = new ArrayList<>();
-        if( options.flash() != null )
-            keys.add(Options.Kind.FLASH.name());
-        if( mode != Modes.Mode.PANORAMA ) {
-            keys.add(Options.Kind.TIMER.name());
-            keys.add(mode == Modes.Mode.VIDEO ? Options.Kind.VIDEO_RES.name() : Options.Kind.RATIO.name());
-        }
-        if( (mode == Modes.Mode.PHOTO || mode == Modes.Mode.PRO) && options.highResLabel() != null )
-            keys.add(K_MP);
-        if( mode == Modes.Mode.PHOTO && modes.hdrAvailable() )
-            keys.add(K_HDR);
-        return keys;
-    }
 
     /** Xiaomi Pro sırası: BD, odak, hız, ISO, EV. */
     private List<String> proKeys() {
@@ -962,9 +956,12 @@ public class KameraUI {
             if( ruler.getVisibility() != View.GONE )
                 hideRuler();
         }
-        else if( quickOpen ) {
-            keys = quickKeys(mode);
-            active = quickKind;
+        else if( topKind != null || menuOpen ) {
+            // üstte bir şey açıkken altta Pro satırı görünmesin (aynı anda iki taraf açık olmasın)
+            keys = new ArrayList<>();
+            active = null;
+            if( ruler.getVisibility() != View.GONE )
+                hideRuler();
         }
         else if( mode == Modes.Mode.PRO ) {
             keys = proKeys();
@@ -1008,7 +1005,7 @@ public class KameraUI {
         bottomRow.setVisibility(View.VISIBLE);
         boolean evLocked = !options.isoAuto();
         // Pro: alan sabit yükseklikte; cetvel açıkken sadece sekme adları kalır (önizlemeyi örtmesin, zıplamasın)
-        boolean pro = !quickOpen && mode == Modes.Mode.PRO;
+        boolean pro = mode == Modes.Mode.PRO;
         boolean compact = pro && proKind != null;
         int itemH = !pro ? dp(52) : compact ? dp(PRO_TABS_H) : dp(PRO_TABS_H + PRO_RULER_H);
         for(int i = 0; i < bottomRow.getChildCount(); i++) {
@@ -1054,14 +1051,8 @@ public class KameraUI {
             return;
         }
         Options.Kind kind = Options.Kind.valueOf(key);
-        if( quickOpen ) {
-            quickKind = quickKind == kind ? null : kind;
-            showBottomStrip(quickKind, true);
-        }
-        else {
-            proKind = proKind == kind ? null : kind;
-            showRuler(proKind);
-        }
+        proKind = proKind == kind ? null : kind;
+        showRuler(proKind);
         refreshBottomRowSafe();
         backCallback.setEnabled(anythingOpen());
     }
@@ -1220,20 +1211,6 @@ public class KameraUI {
         v.setText(value);
         l.setTextColor(on ? colorAccent : colorInk2);
         v.setTextColor(on ? colorAccent : colorInk);
-    }
-
-    private void openQuick() {
-        if( main.getPreview().isVideoRecording() || main.getPreview().getCameraController() == null )
-            return;
-        topKind = null;
-        topStrip.setVisibility(View.GONE);
-        proKind = null;
-        quickKind = null;
-        bottomStrip.setVisibility(View.GONE);
-        hideRuler();
-        quickOpen = true;
-        refreshBottomRowSafe();
-        backCallback.setEnabled(true);
     }
 
     // ---- mod şeridi ----
@@ -1521,9 +1498,10 @@ public class KameraUI {
     private void onSwipe(float dx, float dy) {
         float min = dp(48);
         if( Math.abs(dy) > Math.abs(dx) * 1.2f && Math.abs(dy) > min ) {
-            if( dy < 0 ) {
-                if( !quickOpen )
-                    openQuick();
+            // yukarıdan aşağı: diğer ayarlar menüsü üstten iner; aşağıdan yukarı: kapanır
+            if( dy > 0 ) {
+                if( !menuOpen )
+                    toggleMenu();
             }
             else {
                 closeAll();

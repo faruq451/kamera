@@ -5,6 +5,8 @@
     <string name="k_flash">Flaş</string>
     <string name="k_timer">Zamanlayıcı</string>
     <string name="k_smart">Akıllı fotoğraf</string>
+    <string name="k_ratio">Oran</string>
+    <string name="k_mp">Çözünürlük</string>
     <string name="k_settings">Ayarlar</string>
     <string name="k_menu">Diğer ayarlar</string>
     <string name="k_shutter">Deklanşör</string>
