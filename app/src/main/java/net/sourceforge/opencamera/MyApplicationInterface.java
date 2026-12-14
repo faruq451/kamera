@@ -2969,6 +2969,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
 
     private volatile boolean kameraQuickThumbShown;
 
+    /** Kamera: fotoğraf hâlâ işleniyor/kaydediliyor mu (galeri açılmadan beklemek için). */
+    public boolean kameraPhotoPending() {
+        return kameraQuickThumbShown || imageSaver.getNRealImagesToSave() > 0;
+    }
+
     /** Kamera: çok kareli çekimde ilk kareden küçük resmi hemen göster (iPhone gibi); asıl fotoğraf arka planda
      *  birleştirilip kaydedilince küçük resim onunla değişir. */
     private void kameraQuickThumbnail(final byte [] data) {
@@ -3016,8 +3021,11 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         main_activity.updateGalleryIcon(thumbnail);
         // Kamera: hızlı küçük resim zaten gösterildiyse ikinci kez animasyon yapma
         boolean animate = is_video || !kameraQuickThumbShown;
-        if( !is_video )
+        if( !is_video ) {
             kameraQuickThumbShown = false;
+            if( main_activity.getKameraUI() != null )
+                main_activity.getKameraUI().onPhotoSaved();
+        }
         drawPreview.updateThumbnail(thumbnail, is_video, animate);
         if( !is_video )
             net.sourceforge.opencamera.kamera.ShotTimer.saved(main_activity);

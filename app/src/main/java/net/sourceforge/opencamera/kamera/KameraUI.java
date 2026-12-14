@@ -243,7 +243,16 @@ public class KameraUI {
             closeAll();
             main.clickedSwitchCamera(null);
         });
-        thumb.setOnClickListener(v -> main.clickedGallery(null));
+        thumb.setOnClickListener(v -> {
+            if( main.getApplicationInterface().kameraPhotoPending() && !openGalleryWhenSaved ) {
+                // son fotoğraf daha kaydedilmedi: hazır olunca galeriyi aç (yoksa bir önceki açılır)
+                openGalleryWhenSaved = true;
+                android.widget.Toast.makeText(main, "Fotoğraf hazırlanıyor…", android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            openGalleryWhenSaved = false; // ikinci dokunuş: beklemeden aç
+            main.clickedGallery(null);
+        });
         zoomRow.setOnTouchListener(this::onZoomTouch);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -353,6 +362,21 @@ public class KameraUI {
             sb.append("(ayrıntı alınamadı)\n");
         }
         return sb.toString();
+    }
+
+    private boolean openGalleryWhenSaved;
+
+    /** Son fotoğraf kaydedilip küçük resim güncellenince (ana iş parçacığında). */
+    public void onPhotoSaved() {
+        if( !openGalleryWhenSaved )
+            return;
+        openGalleryWhenSaved = false;
+        handler.postDelayed(() -> {
+            if( !main.getApplicationInterface().kameraPhotoPending() )
+                main.clickedGallery(null);
+            else
+                openGalleryWhenSaved = true;
+        }, 200);
     }
 
     public View getThumbnailView() {

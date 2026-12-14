@@ -133,6 +133,10 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     private Preview preview;
     private OrientationEventListener orientationEventListener;
     private net.sourceforge.opencamera.kamera.KameraUI kameraUI; // Kamera: yeni ana ekran
+
+    public net.sourceforge.opencamera.kamera.KameraUI getKameraUI() {
+        return kameraUI;
+    }
     private net.sourceforge.opencamera.kamera.Updater kameraUpdater; // Kamera: uygulama içi güncelleme
     private View.OnLayoutChangeListener layoutChangeListener;
     private int large_heap_memory;

@@ -2344,6 +2344,7 @@ public class HDRProcessor {
             alpha = Math.max(alpha, 0.0f);
             alpha = Math.min(alpha, 1.0f);
             float amount = (1.0f-alpha) * 0.25f + alpha * 0.5f;
+            amount *= 0.7f; // Kamera: bölgesel kontrastı biraz kıs (fotoğraflar fazla canlı görünüyordu)
             if( MyDebug.LOG ) {
                 Log.d(TAG, "dro alpha: " + alpha);
                 Log.d(TAG, "dro amount: " + amount);

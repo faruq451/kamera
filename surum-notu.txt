@@ -1,5 +1,4 @@
-Akıllı fotoğraf: GPU ile hızlı işleme.
-- Birleştirmenin en yavaş adımı (gürültü süzgeci + parlaklık) artık ekran kartında yapılıyor
-- Hesap aynı; GPU kullanılamazsa otomatik olarak eski yönteme dönülür
-- Ayarlar → Fotoğraf → "Hızlı işleme (GPU)" ile kapatılıp karşılaştırılabilir
-- Çekim kaydında GPU mu işlemci mi kullanıldığı yazıyor
+Akıllı fotoğraf: daha doğal renkler, galeri düzeltmesi.
+- Fotoğraf hazırlanırken küçük resme dokununca bir önceki fotoğraf yerine, hazır olunca yeni fotoğraf açılıyor (ikinci dokunuş beklemeden açar)
+- Bölgesel kontrast biraz kısıldı (fotoğraflar fazla canlı görünüyordu)
+- Renk sapması düzeltmesi artık açık: kenarlarda olmayan mor/yeşil renkler çıkmamalı
