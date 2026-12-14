@@ -119,17 +119,21 @@ public class KameraUI {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
-            try {
-                refresh();
-            }
-            catch(RuntimeException e) {
-                // arayüz güncellemesi asla kamerayı düşürmemeli
-                MyDebug.logStackTrace(TAG, "refresh failed", e);
-            }
+            safeRefresh();
             if( running )
                 handler.postDelayed(this, TICK_MS);
         }
     };
+
+    /** Arayüz güncellemesi asla uygulamayı düşürmemeli (kamera yeniden açılırken bazı değerler okunamaz). */
+    private void safeRefresh() {
+        try {
+            refresh();
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "refresh failed", e);
+        }
+    }
 
     public KameraUI(MainActivity main) {
         this.main = main;
@@ -190,7 +194,12 @@ public class KameraUI {
         hdr.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             closeAll();
-            modes.setHdr(!modes.hdrOn());
+            try {
+                modes.setHdr(!modes.hdrOn());
+            }
+            catch(RuntimeException e) {
+                MyDebug.logStackTrace(TAG, "hdr failed", e);
+            }
         });
         settings.setOnClickListener(v -> {
             closeAll();
@@ -306,10 +315,17 @@ public class KameraUI {
             recTime.setText(formatDuration(preview.getVideoTime(false)));
 
         if( !recording ) {
-            refreshFlash();
             refreshTimer(mode);
-            refreshHdr(mode);
             refreshModes(mode);
+        }
+        if( preview.getCameraController() == null ) {
+            // kamera yeniden açılıyor: son görünüm kalsın, hazır olunca güncellenir
+            backCallback.setEnabled(anythingOpen());
+            return;
+        }
+        if( !recording ) {
+            refreshFlash();
+            refreshHdr(mode);
         }
         refreshRatio(preview, video, mode, recording);
         refreshBottomRow(mode);
@@ -419,6 +435,8 @@ public class KameraUI {
     }
 
     private void refreshBottomRowSafe() {
+        if( main.getPreview() == null || main.getPreview().getCameraController() == null )
+            return;
         try {
             refreshBottomRow(modes.current());
         }
@@ -429,7 +447,7 @@ public class KameraUI {
 
     /** Üst şeritteki bir ayara dokunuldu: seçenekleri şeridin hemen altında aç ya da kapat. */
     private void toggleTop(Options.Kind kind) {
-        if( main.getPreview().isVideoRecording() )
+        if( main.getPreview().isVideoRecording() || main.getPreview().getCameraController() == null )
             return;
         boolean wasOpen = topKind == kind;
         closeAll();
@@ -710,11 +728,16 @@ public class KameraUI {
 
     private void onRowItem(String key) {
         Preview p = main.getPreview();
-        if( p.isVideoRecording() )
+        if( p.isVideoRecording() || p.getCameraController() == null )
             return;
         bottomRow.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         if( K_HDR.equals(key) ) {
-            modes.setHdr(!modes.hdrOn());
+            try {
+                modes.setHdr(!modes.hdrOn());
+            }
+            catch(RuntimeException e) {
+                MyDebug.logStackTrace(TAG, "hdr failed", e);
+            }
             refreshBottomRowSafe();
             return;
         }
@@ -751,7 +774,7 @@ public class KameraUI {
     }
 
     private void openQuick() {
-        if( main.getPreview().isVideoRecording() )
+        if( main.getPreview().isVideoRecording() || main.getPreview().getCameraController() == null )
             return;
         topKind = null;
         topStrip.setVisibility(View.GONE);
@@ -828,7 +851,7 @@ public class KameraUI {
         catch(RuntimeException e) {
             MyDebug.logStackTrace(TAG, "mode switch failed", e);
         }
-        refresh();
+        safeRefresh();
     }
 
     private void stepMode(int dir) {
@@ -942,6 +965,8 @@ public class KameraUI {
     // ---- zoom ----
 
     private void refreshZoom(Preview preview, boolean recording) {
+        if( preview.getCameraController() == null )
+            return;
         if( !preview.supportsZoom() ) {
             zoomRow.setVisibility(View.GONE);
             zoomStopsKey = "";
@@ -1048,6 +1073,8 @@ public class KameraUI {
     /** Zoom düğmeleri: dokun = o değere geç; sağa-sola sürükle = serbest zoom. */
     private boolean onZoomTouch(View v, MotionEvent e) {
         Preview preview = main.getPreview();
+        if( preview.getCameraController() == null )
+            return true;
         switch( e.getActionMasked() ) {
             case MotionEvent.ACTION_DOWN:
                 dragStartX = e.getRawX();
