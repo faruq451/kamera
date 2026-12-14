@@ -641,7 +641,9 @@ public class KameraUI {
         int c = on ? colorAccent : colorInk;
         timer.setTextColor(c);
         timer.setCompoundDrawableTintList(ColorStateList.valueOf(c));
-        timer.setPaddingRelative(on ? dp(8) : 0, 0, on ? dp(8) : 0, 0);
+        // simge diğer düğmelerle aynı hizada: kapalıyken 48dp kutunun tam ortasında (12 + 24 + 12)
+        timer.setCompoundDrawablePadding(on ? dp(4) : 0);
+        timer.setPaddingRelative(dp(12), 0, dp(12), 0);
     }
 
     /** Yüksek çözünürlük düğmesi: sadece telefon sunuyorsa; açıkken sarı. */

@@ -1,4 +1,2 @@
-İşlenen fotoğraflar kart yığını, hızlı akıllı çekim düğmesi, ön kamerada daha doğal renkler.
-- İşlenen fotoğraflar galeri küçük resminin arkasında kart olarak birikir; bitince galeriye kayar. Küçük resim hep kaydedilmiş son fotoğrafı gösterir
-- Üst çubukta akıllı fotoğraf düğmesi (Fotoğraf modunda): sarı = açık, beyaz = kapalı (tek kare, hızlı çekim)
-- Ön kamera: renk doygunluğu biraz kısıldı ve telefonun kendi gürültü azaltması açık bırakıldı (renk lekeleri azalır)
+Üst çubuk simgeleri düzenlendi.
+- Zamanlayıcı simgesi kendi kutusunun soluna yaslanıyordu; artık flaş ve akıllı fotoğraf simgesi gibi kutunun ortasında, aralar eşit
