@@ -1315,6 +1315,7 @@ public class ImageSaver extends Thread {
 
             saveBaseImages(request, "_");
             main_activity.savingImage(true);
+            net.sourceforge.opencamera.kamera.ShotTimer.mergeStart();
 
             /*List<Bitmap> bitmaps = loadBitmaps(request.jpeg_images, 0);
             if (bitmaps == null) {
@@ -1476,6 +1477,7 @@ public class ImageSaver extends Thread {
 
             if( MyDebug.LOG )
                 Log.d(TAG, "nr_bitmap: " + nr_bitmap + " is mutable? " + nr_bitmap.isMutable());
+            net.sourceforge.opencamera.kamera.ShotTimer.mergeEnd();
             System.gc();
             main_activity.savingImage(false);
 

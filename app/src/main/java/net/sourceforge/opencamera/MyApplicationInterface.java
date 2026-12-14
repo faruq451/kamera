@@ -2899,6 +2899,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     public void onPictureCompleted() {
         if( MyDebug.LOG )
             Log.d(TAG, "onPictureCompleted");
+        net.sourceforge.opencamera.kamera.ShotTimer.ready();
 
         // clear any toasts displayed during progress (e.g., preference_nr_mode_low_light_message, or onExtensionProgress())
         main_activity.getPreview().clearActiveFakeToast();
@@ -2971,6 +2972,8 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             Log.d(TAG, "updateThumbnail");
         main_activity.updateGalleryIcon(thumbnail);
         drawPreview.updateThumbnail(thumbnail, is_video, true);
+        if( !is_video )
+            net.sourceforge.opencamera.kamera.ShotTimer.saved(main_activity);
         if( !is_video && this.getPausePreviewPref() && main_activity.getPreview().isPreviewPaused() ) {
             drawPreview.showLastImage();
         }
@@ -3688,6 +3691,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     public boolean onPictureTaken(byte [] data, Date current_date, Location location) {
         if( MyDebug.LOG )
             Log.d(TAG, "onPictureTaken");
+        net.sourceforge.opencamera.kamera.ShotTimer.captured(1);
 
         n_capture_images++;
         if( MyDebug.LOG )
@@ -3708,6 +3712,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     public boolean onBurstPictureTaken(List<byte []> images, Date current_date, Location location) {
         if( MyDebug.LOG )
             Log.d(TAG, "onBurstPictureTaken: received " + images.size() + " images");
+        net.sourceforge.opencamera.kamera.ShotTimer.captured(images.size());
 
         boolean success;
         PhotoMode photo_mode = getPhotoMode();

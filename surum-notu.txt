@@ -1,4 +1,3 @@
-Görüntü kalitesi: akıllı fotoğraf.
-- Fotoğraf modu artık birkaç kare çekip birleştiriyor (aydınlıkta 3, loşta 4, karanlıkta 8 kare): daha az gürültü, daha net ayrıntı
-- Gece modu daha uzun pozlamalı birleştirme kullanıyor
-- Ayarlar → Fotoğraf → "Akıllı fotoğraf" ile kapatılabilir (tek kare, daha hızlı)
+Geçici ölçüm sürümü.
+- Her fotoğraftan sonra ekranda süre bilgisi çıkar (çekim, birleştirme, fotoğraf hazır)
+- Bu bilgi yavaşlığın kaynağını bulmak için; sorun bulununca kaldırılacak
