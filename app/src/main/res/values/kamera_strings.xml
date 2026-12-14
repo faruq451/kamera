@@ -6,6 +6,8 @@
     <string name="k_timer">Zamanlayıcı</string>
     <string name="k_smart">Akıllı fotoğraf</string>
     <string name="k_ratio">Oran</string>
+    <string name="k_rec_pause">Kaydı duraklat</string>
+    <string name="k_rec_snap">Fotoğraf çek</string>
     <string name="k_mp">Çözünürlük</string>
     <string name="k_settings">Ayarlar</string>
     <string name="k_menu">Diğer ayarlar</string>

@@ -87,6 +87,8 @@ public class KameraUI {
     private View evHandle;
     private TextView evHandleText;
     private ImageButton flip;
+    private ImageButton recPause;
+    private ImageButton recSnap;
     private ImageButton ratio;
     private TextView recTime;
     private ImageView thumb;
@@ -195,6 +197,17 @@ public class KameraUI {
         mp = root.findViewById(R.id.k_mp);
         menu = root.findViewById(R.id.k_menu);
         flip = root.findViewById(R.id.k_flip);
+        recPause = root.findViewById(R.id.k_rec_pause);
+        recSnap = root.findViewById(R.id.k_rec_snap);
+        recPause.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            main.pauseVideo();
+            refreshRecButtons(true);
+        });
+        recSnap.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            main.clickedTakePhotoVideoSnapshot(null);
+        });
         ratio = root.findViewById(R.id.k_ratio);
         thumb = root.findViewById(R.id.k_thumb);
         shutter = root.findViewById(R.id.k_shutter);
@@ -310,6 +323,9 @@ public class KameraUI {
             closeAll();
             clearPendingCards();
             unfreeze();
+            hideZoomDial();
+            if( aeafLocked )
+                unlockAeAf();
         }
     }
 
@@ -544,6 +560,7 @@ public class KameraUI {
         for(ImageView card : pendingCards)
             card.setVisibility(normal);
         flip.setVisibility(normal);
+        refreshRecButtons(recording);
         rec.setVisibility(recording ? View.VISIBLE : View.GONE);
         if( recording )
             recTime.setText(formatDuration(preview.getVideoTime(false)));
@@ -563,6 +580,7 @@ public class KameraUI {
         refreshZoom(preview, recording);
         backCallback.setEnabled(anythingOpen());
         checkStaleCards(preview);
+        checkLockStale();
     }
 
     // ---- üst çubuk simgeleri (aynı simgeler tek el panelinde ve ek ayarlar sırasında da) ----
@@ -1741,6 +1759,239 @@ public class KameraUI {
     private int evStartIdx;
     private float evStartY;
 
+    // ---- uzun basınca AE/AF kilidi (iPhone): odak ve pozlama o noktada sabitlenir ----
+
+    private long longPressDownTime;
+    private boolean aeafLocked;
+    private Object lockController;
+    private String lockPrevFocus;
+    private TextView lockBadge;
+    private final Runnable longPress = this::onLongPressPreview;
+    private final Runnable applyLock = this::applyAeAfLock;
+
+    private void onLongPressPreview() {
+        Preview p = main.getPreview();
+        if( gState != 1 || p.getCameraController() == null || p.isTakingPhotoOrOnTimer() || p.isVideoRecording() )
+            return;
+        gState = 5;
+        root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if( aeafLocked )
+            unlockAeAf();
+        // önce o noktaya odaklan (önizlemeye o noktada bir dokunuş bitmiş gibi bildir)
+        View pv = p.getView();
+        int[] loc = new int[2];
+        pv.getLocationOnScreen(loc);
+        MotionEvent up = MotionEvent.obtain(longPressDownTime, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, gx - loc[0], gy - loc[1], 0);
+        try {
+            p.touchEvent(up);
+        }
+        catch(RuntimeException ex) {
+            MyDebug.logStackTrace(TAG, "lock focus touch failed", ex);
+        }
+        up.recycle();
+        try {
+            onPreviewTap(gx, gy);
+        }
+        catch(RuntimeException ex) {
+            MyDebug.logStackTrace(TAG, "tap failed", ex);
+        }
+        showLockBadge("AE/AF KİLİDİ", true);
+        handler.removeCallbacks(applyLock);
+        handler.postDelayed(applyLock, 700); // odak otursun, sonra kilitle
+    }
+
+    private void applyAeAfLock() {
+        Preview p = main.getPreview();
+        if( p.getCameraController() == null )
+            return;
+        try {
+            String cur = p.getCurrentFocusValue();
+            if( cur != null && !cur.equals("focus_mode_locked") && !cur.equals("focus_mode_manual2") && p.kameraSetFocusTemporary("focus_mode_locked") )
+                lockPrevFocus = cur;
+            if( p.supportsExposureLock() && !p.isExposureLocked() )
+                p.toggleExposureLock();
+        }
+        catch(RuntimeException ex) {
+            MyDebug.logStackTrace(TAG, "aeaf lock failed", ex);
+        }
+        aeafLocked = true;
+        lockController = p.getCameraController();
+        showLockBadge("AE/AF KİLİDİ", false);
+    }
+
+    private void unlockAeAf() {
+        handler.removeCallbacks(applyLock);
+        Preview p = main.getPreview();
+        if( p != null && p.getCameraController() != null && p.getCameraController() == lockController ) {
+            try {
+                if( lockPrevFocus != null )
+                    p.kameraSetFocusTemporary(lockPrevFocus);
+                if( p.isExposureLocked() )
+                    p.toggleExposureLock();
+            }
+            catch(RuntimeException ex) {
+                MyDebug.logStackTrace(TAG, "aeaf unlock failed", ex);
+            }
+        }
+        aeafLocked = false;
+        lockPrevFocus = null;
+        lockController = null;
+        if( lockBadge != null )
+            lockBadge.animate().alpha(0f).setDuration(160).withEndAction(() -> lockBadge.setVisibility(View.GONE)).start();
+    }
+
+    /** Kamera yeniden açıldıysa (mod, lens) kilit de gitmiştir. */
+    private void checkLockStale() {
+        if( !aeafLocked )
+            return;
+        if( main.getPreview().getCameraController() != lockController ) {
+            aeafLocked = false;
+            lockPrevFocus = null;
+            lockController = null;
+            if( lockBadge != null )
+                lockBadge.setVisibility(View.GONE);
+        }
+    }
+
+    /** Sarı kapsül (iPhone'daki gibi), kilit açılana kadar durur. pulse: kilitleniyor. */
+    private void showLockBadge(String text, boolean pulse) {
+        if( lockBadge == null ) {
+            lockBadge = new TextView(main);
+            lockBadge.setTextColor(main.getResources().getColor(R.color.k_accent_ink, null));
+            lockBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            lockBadge.setTypeface(Typeface.DEFAULT_BOLD);
+            lockBadge.setLetterSpacing(0.06f);
+            lockBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+            lockBadge.setBackground(roundRect(colorAccent, dp(4)));
+            lockBadge.setVisibility(View.GONE);
+            ((ViewGroup)root).addView(lockBadge, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        }
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)lockBadge.getLayoutParams();
+        int top = topbar.getBottom() + dp(12);
+        if( lp.topMargin != top ) {
+            lp.topMargin = top;
+            lockBadge.setLayoutParams(lp);
+        }
+        lockBadge.setText(text);
+        lockBadge.setRotation(uiRotationDegrees());
+        lockBadge.animate().cancel();
+        lockBadge.setVisibility(View.VISIBLE);
+        if( pulse ) {
+            lockBadge.setAlpha(0f);
+            lockBadge.setScaleX(1.25f);
+            lockBadge.setScaleY(1.25f);
+            lockBadge.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(easing).withEndAction(null).start();
+        }
+        else
+            lockBadge.setAlpha(1f);
+    }
+
+    // ---- video kaydı düğmeleri ----
+
+    private void refreshRecButtons(boolean recording) {
+        Preview p = main.getPreview();
+        boolean pauseOk = recording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N;
+        boolean snapOk = recording && p.supportsPhotoVideoRecording() && main.getApplicationInterface().usePhotoVideoRecording();
+        recPause.setVisibility(pauseOk ? View.VISIBLE : View.GONE);
+        recSnap.setVisibility(snapOk ? View.VISIBLE : View.GONE);
+        if( pauseOk ) {
+            boolean paused = p.isVideoRecordingPaused();
+            Object tag = recPause.getTag();
+            if( !Boolean.valueOf(paused).equals(tag) ) {
+                recPause.setTag(paused);
+                recPause.setImageResource(paused ? R.drawable.k_ic_play : R.drawable.k_ic_pause);
+                recPause.setContentDescription(paused ? "Kayda devam et" : "Kaydı duraklat");
+            }
+        }
+    }
+
+    // ---- zoom çarkı: zoom düğmelerinde sürükleyince ya da uzun basınca açılır ----
+
+    private RulerView zoomDial;
+    private final List<Float> dialRatios = new ArrayList<>();
+    private final Runnable hideDial = this::hideZoomDial;
+    private final Runnable zoomLongPress = () -> {
+        if( !dragging )
+            showZoomDial();
+    };
+
+    private void showZoomDial() {
+        Preview p = main.getPreview();
+        if( p.getCameraController() == null || !p.supportsZoom() )
+            return;
+        float min = p.getMinZoomRatio(), max = p.getMaxZoomRatio();
+        if( max - min < 0.2f )
+            return;
+        dialRatios.clear();
+        List<String> labels = new ArrayList<>();
+        float r = Math.round(min * 10f) / 10f;
+        while( r <= max + 0.001f ) {
+            dialRatios.add(r);
+            labels.add(String.format(Locale.US, "%.1f×", r));
+            r = Math.round((r + (r < 10f ? 0.1f : 0.5f)) * 10f) / 10f;
+        }
+        if( dialRatios.size() < 2 )
+            return;
+        if( zoomDial == null ) {
+            zoomDial = new RulerView(main);
+            zoomDial.setVisibility(View.GONE);
+            android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48), Gravity.TOP);
+            lp.leftMargin = dp(16);
+            lp.rightMargin = dp(16);
+            ((ViewGroup)root).addView(zoomDial, lp);
+            zoomDial.setListener(new RulerView.Listener() {
+                @Override
+                public void onValue(int index, boolean finished) {
+                    if( index >= 0 && index < dialRatios.size() )
+                        zoomToRatio(dialRatios.get(index), false);
+                    scheduleHideDial();
+                }
+                @Override
+                public void onReset() {
+                    int i = nearestDialIndex(1f);
+                    zoomDial.setSelected(i);
+                    zoomToRatio(dialRatios.get(i), true);
+                    scheduleHideDial();
+                }
+            });
+        }
+        zoomDial.setValues(labels, nearestDialIndex(p.getZoomRatio()), nearestDialIndex(1f));
+        zoomDial.setTranslationY(zoomRowY + (zoomRow.getHeight() - dp(48)) / 2f);
+        zoomDial.setRotation(0f);
+        if( zoomDial.getVisibility() != View.VISIBLE ) {
+            zoomDial.setVisibility(View.VISIBLE);
+            zoomDial.setAlpha(0f);
+            zoomDial.animate().alpha(1f).setDuration(160).setInterpolator(easing).start();
+            zoomRow.animate().alpha(0f).setDuration(120).start();
+        }
+        handler.removeCallbacks(hideDial);
+    }
+
+    private int nearestDialIndex(float ratio) {
+        int best = 0;
+        for(int i = 1; i < dialRatios.size(); i++)
+            if( Math.abs(dialRatios.get(i) - ratio) < Math.abs(dialRatios.get(best) - ratio) )
+                best = i;
+        return best;
+    }
+
+    private void scheduleHideDial() {
+        handler.removeCallbacks(hideDial);
+        handler.postDelayed(hideDial, 1800);
+    }
+
+    private void hideZoomDial() {
+        handler.removeCallbacks(hideDial);
+        if( zoomDial == null || zoomDial.getVisibility() != View.VISIBLE )
+            return;
+        zoomDial.animate().alpha(0f).setDuration(160).withEndAction(() -> zoomDial.setVisibility(View.GONE)).start();
+        zoomRow.animate().alpha(1f).setDuration(160).start();
+    }
+
+    private boolean dialVisible() {
+        return zoomDial != null && zoomDial.getVisibility() == View.VISIBLE;
+    }
+
     // ---- dokun-odakla pozlama güneşi (iPhone ve Xiaomi'de ortak) ----
 
     private final Runnable hideEvHandle = () -> {
@@ -1869,12 +2120,29 @@ public class KameraUI {
                     return TOUCH_PASS;
                 gState = 1;
                 evDragPossible = evHandle.getVisibility() == View.VISIBLE && evAvailable();
+                longPressDownTime = e.getDownTime();
+                handler.removeCallbacks(longPress);
+                if( modes.current() != Modes.Mode.PRO )
+                    handler.postDelayed(longPress, 550);
                 return TOUCH_PASS;
             case MotionEvent.ACTION_POINTER_DOWN:
+                handler.removeCallbacks(longPress);
+                if( gState == 5 ) {
+                    gState = 6;
+                    return TOUCH_START_CONSUME;
+                }
                 if( gState == 1 )
                     gState = 3; // iki parmak: zoom önizlemenin
                 return gState == 2 || gState == 4 ? TOUCH_CONSUME : TOUCH_PASS;
             case MotionEvent.ACTION_MOVE:
+                if( gState == 5 ) {
+                    gState = 6; // kilit kuruldu: önizlemenin kendi dokunuşu iptal (tekrar odaklamasın)
+                    return TOUCH_START_CONSUME;
+                }
+                if( gState == 6 )
+                    return TOUCH_CONSUME;
+                if( gState == 1 && Math.hypot(e.getRawX() - gx, e.getRawY() - gy) > dp(10) )
+                    handler.removeCallbacks(longPress);
                 if( gState == 1 ) {
                     float dx = e.getRawX() - gx;
                     float dy = e.getRawY() - gy;
@@ -1903,6 +2171,14 @@ public class KameraUI {
                 }
                 return gState == 2 ? TOUCH_CONSUME : TOUCH_PASS;
             case MotionEvent.ACTION_UP:
+                handler.removeCallbacks(longPress);
+                if( gState == 5 || gState == 6 ) {
+                    int st = gState;
+                    gState = 0;
+                    return st == 5 ? TOUCH_START_CONSUME : TOUCH_CONSUME;
+                }
+                if( gState == 1 && aeafLocked )
+                    unlockAeAf(); // yeni dokunuş kilidi açar, odak oraya gider
                 if( gState == 2 ) {
                     gState = 0;
                     onSwipe(e.getRawX() - gx, e.getRawY() - gy);
@@ -1925,6 +2201,11 @@ public class KameraUI {
                 gState = 0;
                 return TOUCH_PASS;
             case MotionEvent.ACTION_CANCEL:
+                handler.removeCallbacks(longPress);
+                if( gState == 5 || gState == 6 ) {
+                    gState = 0;
+                    return TOUCH_CONSUME;
+                }
                 if( gState == 4 ) {
                     gState = 0;
                     handler.postDelayed(hideEvHandle, 3000);
@@ -2135,15 +2416,22 @@ public class KameraUI {
                 dragStartRatio = preview.supportsZoom() ? preview.getZoomRatio() : 1f;
                 lastDetent = (int)Math.floor(dragStartRatio);
                 dragging = false;
+                handler.removeCallbacks(zoomLongPress);
+                handler.postDelayed(zoomLongPress, 350);
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float dx = e.getRawX() - dragStartX;
-                if( !dragging && Math.abs(dx) > 8 * density && preview.supportsZoom() )
+                if( !dragging && Math.abs(dx) > 8 * density && preview.supportsZoom() ) {
                     dragging = true;
+                    handler.removeCallbacks(zoomLongPress);
+                    showZoomDial(); // sürüklerken çark görünsün
+                }
                 if( dragging ) {
                     float target = dragStartRatio * (float)Math.exp(dx / (120f * density));
                     target = Math.max(preview.getMinZoomRatio(), Math.min(preview.getMaxZoomRatio(), target));
                     zoomToRatio(target, false);
+                    if( dialVisible() )
+                        zoomDial.setSelected(nearestDialIndex(target));
                     int detent = (int)Math.floor(target);
                     if( detent != lastDetent ) {
                         lastDetent = detent;
@@ -2153,6 +2441,12 @@ public class KameraUI {
                 return true;
             }
             case MotionEvent.ACTION_UP:
+                handler.removeCallbacks(zoomLongPress);
+                if( dialVisible() ) {
+                    dragging = false;
+                    scheduleHideDial(); // çark biraz açık kalır, parmakla da çevrilebilir
+                    return true;
+                }
                 if( !dragging ) {
                     float x = e.getX();
                     for(int i = 0; i < zoomRow.getChildCount() && i < zoomStops.size(); i++) {
@@ -2167,7 +2461,10 @@ public class KameraUI {
                 dragging = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                handler.removeCallbacks(zoomLongPress);
                 dragging = false;
+                if( dialVisible() )
+                    scheduleHideDial();
                 return true;
         }
         return false;
@@ -2223,7 +2520,7 @@ public class KameraUI {
 
     private void applyUiRotation() {
         float target = uiRotationDegrees();
-        View[] views = {flash, timer, smart, ratio, mp, menu, thumb, flip, rec};
+        View[] views = {flash, timer, smart, ratio, mp, menu, thumb, flip, rec, recPause, recSnap};
         for(View view : views)
             rotateTo(view, target);
         for(View card : pendingCards)

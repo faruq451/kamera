@@ -5379,6 +5379,13 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
 		return flash_mode;
 	}*/
 
+    /** Kamera: odak modunu kaydetmeden değiştir (AE/AF kilidi geçici olsun). */
+    public boolean kameraSetFocusTemporary(String focus_value) {
+        if( this.phase == PHASE_TAKING_PHOTO )
+            return false;
+        return updateFocus(focus_value, true, false, false);
+    }
+
     public void updateFocus(String focus_value, boolean quiet, boolean auto_focus) {
         if( MyDebug.LOG )
             Log.d(TAG, "updateFocus(): " + focus_value);

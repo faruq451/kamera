@@ -262,6 +262,29 @@
                 android:contentDescription="@string/k_switch_camera"
                 android:scaleType="center"
                 android:src="@drawable/k_ic_flip" />
+
+            <!-- video kaydı sırasında: solda duraklat/devam, sağda fotoğraf çek -->
+            <ImageButton
+                android:id="@+id/k_rec_pause"
+                android:layout_width="@dimen/k_size_thumb"
+                android:layout_height="@dimen/k_size_thumb"
+                android:layout_gravity="start|center_vertical"
+                android:background="@drawable/k_bg_flip"
+                android:contentDescription="@string/k_rec_pause"
+                android:scaleType="center"
+                android:src="@drawable/k_ic_pause"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/k_rec_snap"
+                android:layout_width="@dimen/k_size_thumb"
+                android:layout_height="@dimen/k_size_thumb"
+                android:layout_gravity="end|center_vertical"
+                android:background="@drawable/k_bg_flip"
+                android:contentDescription="@string/k_rec_snap"
+                android:scaleType="center"
+                android:src="@drawable/k_ic_snap"
+                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

@@ -1,5 +1,4 @@
-Daha doğal his: geçişler, deklanşör, bilgi kapsülleri.
-- Mod değiştirirken, ön/arka kameraya ya da lense geçerken siyah ekran yerine son kare yumuşak ve donuk kalır, yeni görüntü gelince yavaşça kaybolur; ön/arka geçişte görüntü döner
-- Çekim anında önizleme bir an kararıp açılır (deklanşör hissi)
-- Sistem baloncukları yerine üst çubuğun altında küçük, kendiliğinden kaybolan bilgi kapsülü
-- Her çekimden sonra çıkan ölçüm bildirimi kaldırıldı (kayıt sessizce tutulmaya devam ediyor)
+Uzun basma hareketleri ve video düğmeleri.
+- Önizlemeye uzun bas: odak ve pozlama o noktada kilitlenir (üstte sarı AE/AF KİLİDİ). Tekrar dokununca kilit açılır
+- Zoom düğmelerinde sürükle ya da uzun bas: kaydırmalı zoom çarkı açılır, bırakınca kısa süre sonra kapanır
+- Video çekerken solda duraklat/devam, sağda fotoğraf çek düğmesi
