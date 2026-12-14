@@ -29,6 +29,7 @@ final class Options {
         final List<String> labels = new ArrayList<>();
         final List<String> values = new ArrayList<>();
         int selected = -1;
+        int resetIndex = 0;     // cetveldeki sıfırla düğmesinin döndüğü değer
 
         Group(Kind kind) {
             this.kind = kind;
@@ -416,6 +417,7 @@ final class Options {
             last = idx;
             g.add(formatEv(idx * step), String.valueOf(idx));
         }
+        g.resetIndex = Math.max(0, g.values.indexOf("0"));
         int cur = p.getCurrentExposure();
         int best = Integer.MAX_VALUE;
         for(int i = 0; i < g.size(); i++) {
@@ -488,7 +490,8 @@ final class Options {
             return null;
         Group g = new Group(Kind.ISO);
         g.add("Oto", AUTO);
-        for(int iso : new int[]{50, 100, 200, 400, 800, 1600, 3200, 6400}) {
+        for(int iso : new int[]{50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250,
+                1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800}) {
             if( iso >= p.getMinimumISO() && iso <= p.getMaximumISO() )
                 g.add(String.valueOf(iso), String.valueOf(iso));
         }
@@ -516,11 +519,18 @@ final class Options {
         return iso > 0 ? String.valueOf(iso) : "Oto";
     }
 
-    private static final long[] SHUTTER_NS = {
-            1_000_000_000L / 4000, 1_000_000_000L / 2000, 1_000_000_000L / 1000, 1_000_000_000L / 500,
-            1_000_000_000L / 250, 1_000_000_000L / 125, 1_000_000_000L / 60, 1_000_000_000L / 30,
-            1_000_000_000L / 15, 1_000_000_000L / 8, 1_000_000_000L / 4, 1_000_000_000L / 2,
-            1_000_000_000L, 2_000_000_000L, 4_000_000_000L};
+    private static final String[] SHUTTER_LABELS = {
+            "1/8000", "1/6400", "1/5000", "1/4000", "1/3200", "1/2500", "1/2000", "1/1600", "1/1250", "1/1000",
+            "1/800", "1/640", "1/500", "1/400", "1/320", "1/250", "1/200", "1/160", "1/125", "1/100",
+            "1/80", "1/60", "1/50", "1/40", "1/30", "1/25", "1/20", "1/15", "1/13", "1/10",
+            "1/8", "1/6", "1/5", "1/4", "0,3\"", "0,4\"", "0,5\"", "0,6\"", "0,8\"", "1\"",
+            "1,3\"", "1,6\"", "2\"", "2,5\"", "3,2\"", "4\"", "5\"", "6\"", "8\""};
+
+    private static long shutterNs(String label) {
+        if( label.startsWith("1/") )
+            return Math.round(1e9 / Double.parseDouble(label.substring(2)));
+        return Math.round(Double.parseDouble(label.replace("\"", "").replace(',', '.')) * 1e9);
+    }
 
     Group shutter() {
         Preview p = preview();
@@ -528,9 +538,10 @@ final class Options {
             return null;
         Group g = new Group(Kind.SHUTTER);
         g.add("Oto", AUTO);
-        for(long t : SHUTTER_NS) {
+        for(String l : SHUTTER_LABELS) {
+            long t = shutterNs(l);
             if( t >= p.getMinimumExposureTime() && t <= p.getMaximumExposureTime() )
-                g.add(formatShutter(t), String.valueOf(t));
+                g.add(l, String.valueOf(t));
         }
         if( isoAuto() ) {
             g.selected = 0;
@@ -556,6 +567,11 @@ final class Options {
     }
 
     static String formatShutter(long ns) {
+        for(String l : SHUTTER_LABELS) {
+            long t = shutterNs(l);
+            if( Math.abs(t - ns) <= t / 50 )
+                return l;
+        }
         if( ns >= 1_000_000_000L ) {
             return trim(ns / 1e9) + "\"";
         }
@@ -634,6 +650,29 @@ final class Options {
         if( supported == null )
             return null;
         Group g = new Group(Kind.WB);
+        if( p.supportsWhiteBalanceTemperature() && supported.contains("manual") && supported.contains(CameraController.WHITE_BALANCE_DEFAULT) ) {
+            // Xiaomi gibi: Oto + Kelvin cetveli
+            g.add("Oto", CameraController.WHITE_BALANCE_DEFAULT);
+            int lo = Math.max(2000, p.getMinimumWhiteBalanceTemperature());
+            int hi = Math.min(8000, p.getMaximumWhiteBalanceTemperature());
+            lo = (lo + 99) / 100 * 100;
+            for(int k = lo; k <= hi; k += 100)
+                g.add(k + "K", WB_K + k);
+            String pref = main.getApplicationInterface().getWhiteBalancePref();
+            g.selected = 0;
+            if( "manual".equals(pref) ) {
+                int cur = main.getApplicationInterface().getWhiteBalanceTemperaturePref();
+                int best = Integer.MAX_VALUE;
+                for(int i = 1; i < g.size(); i++) {
+                    int d = Math.abs(Integer.parseInt(g.values.get(i).substring(WB_K.length())) - cur);
+                    if( d < best ) {
+                        best = d;
+                        g.selected = i;
+                    }
+                }
+            }
+            return g.size() >= 2 ? g : null;
+        }
         for(String v : new String[]{CameraController.WHITE_BALANCE_DEFAULT, "daylight", "cloudy-daylight", "shade", "incandescent", "fluorescent"}) {
             if( supported.contains(v) )
                 g.add(wbLabel(v), v);
@@ -642,8 +681,13 @@ final class Options {
         return g.size() >= 2 ? g : null;
     }
 
+    private static final String WB_K = "k:";
+
     String wbLabel() {
-        return wbLabel(main.getApplicationInterface().getWhiteBalancePref());
+        String pref = main.getApplicationInterface().getWhiteBalancePref();
+        if( "manual".equals(pref) )
+            return main.getApplicationInterface().getWhiteBalanceTemperaturePref() + "K";
+        return wbLabel(pref);
     }
 
     static String wbLabel(String v) {
@@ -664,13 +708,38 @@ final class Options {
     }
 
     void applyWhiteBalance(String v) {
-        main.getApplicationInterface().setWhiteBalancePref(v);
         CameraController cc = preview().getCameraController();
+        if( v.startsWith(WB_K) ) {
+            int k = Integer.parseInt(v.substring(WB_K.length()));
+            MyApplicationInterface ai = main.getApplicationInterface();
+            ai.setWhiteBalanceTemperaturePref(k);
+            boolean wasManual = "manual".equals(ai.getWhiteBalancePref());
+            ai.setWhiteBalancePref("manual");
+            if( cc != null ) {
+                cc.setWhiteBalanceTemperature(k);
+                if( !wasManual )
+                    cc.setWhiteBalance("manual");
+            }
+            return;
+        }
+        main.getApplicationInterface().setWhiteBalancePref(v);
         if( cc != null )
             cc.setWhiteBalance(v);
     }
 
     private static final String FOCUS_AUTO = "focus_mode_continuous_picture";
+    private static final String FOCUS_MANUAL = "focus_mode_manual2";
+    private static final String FOCUS_D = "d:";
+    private static final float[] FOCUS_METRES = {10f, 5f, 3f, 2f, 1.5f, 1.2f, 1f, 0.8f, 0.7f, 0.6f, 0.5f,
+            0.45f, 0.4f, 0.35f, 0.3f, 0.25f, 0.2f, 0.17f, 0.15f, 0.12f, 0.1f, 0.08f, 0.07f, 0.06f, 0.05f};
+
+    private static String metresLabel(float m) {
+        if( m >= 1f ) {
+            String s = Math.abs(m - Math.round(m)) < 0.01f ? String.valueOf(Math.round(m)) : String.format(Locale.US, "%.1f", m).replace('.', ',');
+            return s + " m";
+        }
+        return Math.round(m * 100) + " cm";
+    }
 
     Group focus() {
         Preview p = preview();
@@ -678,6 +747,31 @@ final class Options {
         if( supported == null )
             return null;
         Group g = new Group(Kind.FOCUS);
+        float minFd = p.getMinimumFocusDistance();
+        String autoValue = supported.contains(FOCUS_AUTO) ? FOCUS_AUTO : supported.contains("focus_mode_auto") ? "focus_mode_auto" : null;
+        if( autoValue != null && supported.contains(FOCUS_MANUAL) && minFd > 0f ) {
+            // Xiaomi gibi: Oto, sonra uzaktan (∞) yakına mesafe cetveli
+            g.add("Oto", autoValue);
+            g.add("\u221e", FOCUS_D + "0");
+            for(float m : FOCUS_METRES) {
+                float d = 1f / m;
+                if( d <= minFd + 1e-3f )
+                    g.add(metresLabel(m), FOCUS_D + d);
+            }
+            g.selected = 0;
+            if( FOCUS_MANUAL.equals(p.getCurrentFocusValue()) ) {
+                float cur = main.getApplicationInterface().getFocusDistancePref(false);
+                float best = Float.MAX_VALUE;
+                for(int i = 1; i < g.size(); i++) {
+                    float d = Math.abs(Float.parseFloat(g.values.get(i).substring(FOCUS_D.length())) - cur);
+                    if( d < best ) {
+                        best = d;
+                        g.selected = i;
+                    }
+                }
+            }
+            return g;
+        }
         if( supported.contains(FOCUS_AUTO) )
             g.add("Oto", FOCUS_AUTO);
         else if( supported.contains("focus_mode_auto") )
@@ -697,14 +791,27 @@ final class Options {
         switch( v ) {
             case "focus_mode_macro": return "Yakın";
             case "focus_mode_infinity": return "Uzak";
-            case "focus_mode_manual2": return "Elle";
+            case "focus_mode_manual2": {
+                float d = main.getApplicationInterface().getFocusDistancePref(false);
+                return d <= 0f ? "\u221e" : metresLabel(1f / d);
+            }
             case "focus_mode_locked": return "Kilitli";
             default: return "Oto";
         }
     }
 
     void applyFocus(String v) {
-        preview().updateFocus(v, true, true);
+        Preview p = preview();
+        if( v.startsWith(FOCUS_D) ) {
+            float d = Float.parseFloat(v.substring(FOCUS_D.length()));
+            if( !FOCUS_MANUAL.equals(p.getCurrentFocusValue()) ) {
+                main.getApplicationInterface().setFocusDistancePref(d, false);
+                p.updateFocus(FOCUS_MANUAL, true, false);
+            }
+            p.setFocusDistance(d, false, false);
+            return;
+        }
+        p.updateFocus(v, true, true);
     }
 
     /** Pro moddan çıkınca her şeyi otomatiğe döndür (kamerayı çağıran yeniden kurar). */

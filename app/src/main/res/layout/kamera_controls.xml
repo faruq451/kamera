@@ -185,6 +185,17 @@
             android:paddingEnd="@dimen/k_space_2"
             android:visibility="gone" />
 
+        <!-- Pro ayarı seçilince: kaydırmalı cetvel -->
+        <net.sourceforge.opencamera.kamera.RulerView
+            android:id="@+id/k_ruler"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginStart="@dimen/k_space_4"
+            android:layout_marginEnd="@dimen/k_space_4"
+            android:layout_marginTop="@dimen/k_space_2"
+            android:layout_marginBottom="@dimen/k_space_2"
+            android:visibility="gone" />
+
         <!-- mod şeridi: seçili mod ortada -->
         <FrameLayout
             android:id="@+id/k_mode_bar"

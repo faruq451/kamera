@@ -90,6 +90,9 @@ public class KameraUI {
     private ShutterView shutter;
     private HorizontalScrollView topStrip;
     private HorizontalScrollView bottomStrip;
+    private RulerView ruler;
+    private Options.Group rulerGroup;
+    private String rulerApplied;
     private LinearLayout bottomRow;
     private View modeBar;
     private LinearLayout modesRow;
@@ -196,6 +199,21 @@ public class KameraUI {
         topStrip = root.findViewById(R.id.k_top_strip);
         bottomStrip = root.findViewById(R.id.k_bottom_strip);
         bottomRow = root.findViewById(R.id.k_bottom_row);
+        ruler = root.findViewById(R.id.k_ruler);
+        ruler.setListener(new RulerView.Listener() {
+            @Override
+            public void onValue(int index, boolean finished) {
+                onRulerValue(index, finished);
+            }
+            @Override
+            public void onReset() {
+                Options.Group g = rulerGroup;
+                if( g == null )
+                    return;
+                onRulerValue(g.resetIndex, true);
+                ruler.setSelected(g.resetIndex);
+            }
+        });
         modeBar = root.findViewById(R.id.k_mode_bar);
         modesRow = root.findViewById(R.id.k_modes);
         bottomBasePadding = bottom.getPaddingBottom();
@@ -478,6 +496,7 @@ public class KameraUI {
         proKind = null;
         topStrip.setVisibility(View.GONE);
         bottomStrip.setVisibility(View.GONE);
+        hideRuler();
         refreshBottomRowSafe();
         backCallback.setEnabled(false);
     }
@@ -632,6 +651,7 @@ public class KameraUI {
             options.applyIso(Options.AUTO);
             proKind = null;
             bottomStrip.setVisibility(View.GONE);
+            hideRuler();
             refreshBottomRowSafe();
         });
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
@@ -725,6 +745,8 @@ public class KameraUI {
         if( recording ) {
             keys = new ArrayList<>();
             active = null;
+            if( ruler.getVisibility() != View.GONE )
+                hideRuler();
         }
         else if( quickOpen ) {
             keys = quickKeys(mode);
@@ -805,10 +827,62 @@ public class KameraUI {
         }
         else {
             proKind = proKind == kind ? null : kind;
-            showBottomStrip(proKind, false);
+            showRuler(proKind);
         }
         refreshBottomRowSafe();
         backCallback.setEnabled(anythingOpen());
+    }
+
+    // ---- Pro cetveli ----
+
+    private void hideRuler() {
+        if( ruler != null )
+            ruler.setVisibility(View.GONE);
+        rulerGroup = null;
+        rulerApplied = null;
+    }
+
+    private void showRuler(Options.Kind kind) {
+        bottomStrip.setVisibility(View.GONE);
+        hideRuler();
+        if( kind == null )
+            return;
+        if( kind == Options.Kind.EV && !options.isoAuto() ) {
+            fillEvLockedStrip(bottomStrip);
+            bottomStrip.setVisibility(View.VISIBLE);
+            return;
+        }
+        Options.Group g = options.group(kind);
+        if( g == null || g.size() < 2 )
+            return;
+        rulerGroup = g;
+        int sel = g.selected >= 0 ? g.selected : g.resetIndex;
+        rulerApplied = g.values.get(sel);
+        ruler.setValues(g.labels, sel, g.resetIndex);
+        ruler.setVisibility(View.VISIBLE);
+    }
+
+    private void onRulerValue(int index, boolean finished) {
+        Options.Group g = rulerGroup;
+        Preview p = main.getPreview();
+        if( g == null || index < 0 || index >= g.size() || p.getCameraController() == null || p.isVideoRecording() )
+            return;
+        String v = g.values.get(index);
+        if( v.equals(rulerApplied) )
+            return;
+        // otomatik <-> elle geçişi kamerayı yeniden kurar: sürüklerken değil, bırakınca uygula
+        boolean handover = (g.kind == Options.Kind.ISO || g.kind == Options.Kind.SHUTTER)
+                && (Options.AUTO.equals(v) || options.isoAuto());
+        if( handover && !finished )
+            return;
+        rulerApplied = v;
+        try {
+            options.apply(g.kind, v);
+        }
+        catch(RuntimeException e) {
+            MyDebug.logStackTrace(TAG, "ruler apply failed", e);
+        }
+        refreshBottomRowSafe();
     }
 
     private void showBottomStrip(Options.Kind kind, boolean closeAfterPick) {
@@ -920,6 +994,7 @@ public class KameraUI {
         proKind = null;
         quickKind = null;
         bottomStrip.setVisibility(View.GONE);
+        hideRuler();
         quickOpen = true;
         refreshBottomRowSafe();
         backCallback.setEnabled(true);
@@ -953,8 +1028,10 @@ public class KameraUI {
                 TextView t = (TextView)modesRow.getChildAt(i);
                 t.setTextColor(t.getTag() == mode ? colorAccent : colorInk2);
             }
-            if( mode != Modes.Mode.PRO )
+            if( mode != Modes.Mode.PRO ) {
                 proKind = null;
+                hideRuler();
+            }
             modesRow.post(() -> centerModes(animate));
         }
     }

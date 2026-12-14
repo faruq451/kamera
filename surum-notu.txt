@@ -1,6 +1,5 @@
-Ana ekran ve gelişmiş ayarlar düzeltmeleri.
-- Önizleme artık üst çubuğun hemen altından başlıyor (üstteki boşluk kalktı)
-- Sağ üstteki kilit simgesi ve diğer eski Open Camera simgeleri kaldırıldı
-- Önizleme üstündeki saat, ID, boş alan, pil ve ISO yazıları kapatıldı
-- Gelişmiş ayarlar siyah zemin ve sarı vurguyla yeni stile geçti
-- Gelişmiş ayarların Türkçesi tamamlandı ve düzeltildi
+Pro mod: kaydırmalı cetvel.
+- BD, Odak, Hız, ISO, EV'ye dokun: altta kaydırmalı cetvel açılır, sağdaki ok otomatiğe döndürür
+- ISO ve enstantane 1/3 adımlı (ince ayar)
+- Beyaz dengesi Kelvin cinsinden (2000K–8000K)
+- Odak elle mesafe ayarlı (∞'dan en yakına)
