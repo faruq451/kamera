@@ -1,2 +1,6 @@
-Düzeltme: video çekimi bitince uygulamanın çökmesi giderildi.
-Fotoğraf çekince küçük resim artık sol alttaki galeri kutusuna doğru uçuyor.
+Hızlı panel geldi: üstteki ⋯ düğmesi artık eski menü yerine alttan açılan yeni paneli açıyor.
+- Görüntü: pozlama (EV), beyaz dengesi, odak, ISO
+- Mod: Standart, HDR, Gece, Panorama, Seri ve diğerleri (telefonun desteklediği kadarı)
+- Zamanlayıcı: zamanlayıcı, tekrarlı çekim, çekimler arası süre
+- Çerçeve: ızgara, fotoğraf/video çözünürlüğü
+Paneli aşağı kaydırarak, önizlemeye dokunarak ya da geri tuşuyla kapatabilirsin.

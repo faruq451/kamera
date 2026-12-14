@@ -71,6 +71,7 @@ public class KameraUI {
     private TextView modeVideo;
     private ImageView thumb;
     private ShutterView shutter;
+    private QuickPanel quickPanel;
 
     private int bottomBasePadding;
     private boolean running;
@@ -138,7 +139,7 @@ public class KameraUI {
             main.clickedCycleFlash(null);
             refreshFlash();
         });
-        more.setOnClickListener(v -> main.clickedPopupSettings(null));
+        more.setOnClickListener(v -> quickPanel.toggle());
         settings.setOnClickListener(v -> main.clickedSettings(null));
         flip.setOnClickListener(v -> main.clickedSwitchCamera(null));
         thumb.setOnClickListener(v -> main.clickedGallery(null));
@@ -170,6 +171,9 @@ public class KameraUI {
         });
         root.requestApplyInsets();
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionZoomRow());
+
+        quickPanel = new QuickPanel(main);
+        quickPanel.attach(); // ana katmanın üstünde
 
         orientationListener = new OrientationEventListener(main) {
             @Override
@@ -204,6 +208,8 @@ public class KameraUI {
     public void onPause() {
         running = false;
         handler.removeCallbacks(tick);
+        if( quickPanel != null )
+            quickPanel.onPause();
         if( orientationListener != null )
             orientationListener.disable();
     }
@@ -224,6 +230,7 @@ public class KameraUI {
         Preview preview = main.getPreview();
         if( preview == null )
             return;
+        quickPanel.onTick();
         boolean hidden = main.isCameraInBackground();
         root.setVisibility(hidden ? View.GONE : View.VISIBLE);
         if( hidden )
@@ -246,6 +253,8 @@ public class KameraUI {
         rec.setVisibility(recording ? View.VISIBLE : View.GONE);
         if( recording )
             recTime.setText(formatDuration(preview.getVideoTime(false)));
+
+        more.setImageTintList(ColorStateList.valueOf(quickPanel.isOpen() ? colorAccent : colorInk));
 
         if( recording )
             flash.setVisibility(View.INVISIBLE);
