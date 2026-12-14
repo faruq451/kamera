@@ -260,6 +260,20 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
 
         setContentView(R.layout.activity_main);
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false); // initialise any unset preferences to their default values
+        {
+            // Kamera: önizleme üstündeki Open Camera yazılarını (saat, bellek, ISO, pil, ID, zoom) bir kereliğine kapat
+            SharedPreferences kp = PreferenceManager.getDefaultSharedPreferences(this);
+            if( !kp.getBoolean("kamera_hud_fix1", false) ) {
+                kp.edit().putBoolean("kamera_hud_fix1", true)
+                    .putBoolean(PreferenceKeys.ShowTimePreferenceKey, false)
+                    .putBoolean(PreferenceKeys.ShowFreeMemoryPreferenceKey, false)
+                    .putBoolean(PreferenceKeys.ShowISOPreferenceKey, false)
+                    .putBoolean(PreferenceKeys.ShowBatteryPreferenceKey, false)
+                    .putBoolean(PreferenceKeys.ShowCameraIDPreferenceKey, false)
+                    .putBoolean(PreferenceKeys.ShowZoomPreferenceKey, false)
+                    .apply();
+            }
+        }
         if( MyDebug.LOG )
             Log.d(TAG, "onCreate: time after setting default preference values: " + (System.currentTimeMillis() - debug_time));
 

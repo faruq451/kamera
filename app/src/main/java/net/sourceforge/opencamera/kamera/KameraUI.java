@@ -241,6 +241,7 @@ public class KameraUI {
         });
         root.requestApplyInsets();
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionZoomRow());
+        topbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> alignPreviewTop());
         bottom.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionZoomRow());
         modeBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> centerModes(false));
 
@@ -1436,6 +1437,23 @@ public class KameraUI {
     }
 
     /** Zoom düğmelerini önizlemenin alt kenarının (ya da alt alanın) 16dp üstüne koyar. */
+    /** Önizleme ortalanmasın, iPhone/Xiaomi gibi üst çubuğun hemen altından başlasın. */
+    private void alignPreviewTop() {
+        View pc = main.findViewById(R.id.preview);
+        if( pc == null || !(pc.getLayoutParams() instanceof android.widget.RelativeLayout.LayoutParams) )
+            return;
+        View bar = ((ViewGroup)topbar).getChildCount() > 0 ? ((ViewGroup)topbar).getChildAt(0) : topbar;
+        int margin = topbar.getPaddingTop() + bar.getHeight();
+        android.widget.RelativeLayout.LayoutParams lp = (android.widget.RelativeLayout.LayoutParams)pc.getLayoutParams();
+        if( lp.topMargin == margin && lp.getRule(android.widget.RelativeLayout.ALIGN_PARENT_TOP) != 0 )
+            return;
+        lp.removeRule(android.widget.RelativeLayout.CENTER_IN_PARENT);
+        lp.addRule(android.widget.RelativeLayout.ALIGN_PARENT_TOP);
+        lp.addRule(android.widget.RelativeLayout.CENTER_HORIZONTAL);
+        lp.topMargin = margin;
+        pc.post(() -> pc.setLayoutParams(lp));
+    }
+
     private void positionZoomRow() {
         if( zoomRow == null || zoomRow.getVisibility() == View.GONE || zoomRow.getHeight() == 0 )
             return;

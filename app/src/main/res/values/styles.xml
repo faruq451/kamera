@@ -12,6 +12,39 @@
         -->
         <item name="android:imageButtonStyle">@style/image_button</item>
         <item name="android:navigationBarColor">@android:color/black</item>
+        <!-- Kamera: siyah zemin + sarı vurgu (gelişmiş ayarlar ve diyaloglar dahil) -->
+        <item name="colorPrimary">@color/k_bg</item>
+        <item name="colorPrimaryDark">@color/k_bg</item>
+        <item name="colorAccent">@color/k_accent</item>
+        <item name="android:colorPrimary">@color/k_bg</item>
+        <item name="android:colorPrimaryDark">@color/k_bg</item>
+        <item name="android:colorAccent">@color/k_accent</item>
+        <item name="android:colorBackground">@color/k_bg</item>
+        <item name="android:windowBackground">@color/k_bg</item>
+        <item name="android:textColorPrimary">@color/k_ink</item>
+        <item name="android:textColorSecondary">@color/k_ink_2</item>
+        <item name="android:colorControlNormal">@color/k_ink_2</item>
+        <item name="colorControlNormal">@color/k_ink_2</item>
+        <item name="android:colorControlActivated">@color/k_accent</item>
+        <item name="colorControlActivated">@color/k_accent</item>
+        <item name="android:alertDialogTheme">@style/KameraDialog</item>
+        <item name="alertDialogTheme">@style/KameraDialogCompat</item>
+    </style>
+
+    <style name="KameraDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/k_accent</item>
+        <item name="android:colorBackground">@color/k_surface_1</item>
+        <item name="android:textColorPrimary">@color/k_ink</item>
+        <item name="android:textColorSecondary">@color/k_ink_2</item>
+        <item name="android:colorControlActivated">@color/k_accent</item>
+    </style>
+
+    <style name="KameraDialogCompat" parent="@style/Theme.AppCompat.Dialog.Alert">
+        <item name="colorAccent">@color/k_accent</item>
+        <item name="android:colorBackground">@color/k_surface_1</item>
+        <item name="android:textColorPrimary">@color/k_ink</item>
+        <item name="android:textColorSecondary">@color/k_ink_2</item>
+        <item name="colorControlActivated">@color/k_accent</item>
     </style>
 
     <!-- Application theme. -->

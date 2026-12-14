@@ -79,7 +79,7 @@
         <item>double</item>
     </string-array>
     <string-array name="preference_volume_keys_entries">
-        <item>Fotoğraf çek (ya da vidyo kaydını başlat/durdur)</item>
+        <item>Fotoğraf çek (ya da video kaydını başlat/durdur)</item>
         <item>Odakla</item>
         <item>Büyült/Küçült</item>
         <item>Pozlama seviyesini değiştir</item>

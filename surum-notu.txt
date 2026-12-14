@@ -1,6 +1,6 @@
-Yeni ayarlar ekranı: sağ üstteki menü → Ayarlar.
-- Fotoğraf: kalite, ön kamera aynalama, konum, tarih damgası
-- Çekim: ses tuşları, deklanşör sesi, tekrarlı çekim
-- Video: görüntü sabitleme, ses kaydı, video biçimi (H.264/HEVC)
-- Ekran: ızgara, seviye çizgisi
-- Genel: güncellemeleri denetle, gelişmiş ayarlar (Open Camera'nın tüm ayarları)
+Ana ekran ve gelişmiş ayarlar düzeltmeleri.
+- Önizleme artık üst çubuğun hemen altından başlıyor (üstteki boşluk kalktı)
+- Sağ üstteki kilit simgesi ve diğer eski Open Camera simgeleri kaldırıldı
+- Önizleme üstündeki saat, ID, boş alan, pil ve ISO yazıları kapatıldı
+- Gelişmiş ayarlar siyah zemin ve sarı vurguyla yeni stile geçti
+- Gelişmiş ayarların Türkçesi tamamlandı ve düzeltildi

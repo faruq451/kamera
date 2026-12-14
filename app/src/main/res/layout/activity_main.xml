@@ -222,7 +222,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/exposure_lock"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -238,7 +238,7 @@
         />
 
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/white_balance_lock"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -253,7 +253,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/cycle_raw"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -268,7 +268,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/store_location"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -311,7 +311,7 @@
         android:onClick="clickedSwitchCamera"
         />-->
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/text_stamp"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -326,7 +326,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/stamp"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -341,7 +341,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/focus_peaking"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -356,7 +356,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/auto_level"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -386,7 +386,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/face_detection"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -401,7 +401,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/audio_control"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -416,7 +416,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/cycle_lock_orientation"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
@@ -431,7 +431,7 @@
         android:visibility="gone"
         />
 
-    <ImageButton
+    <net.sourceforge.opencamera.kamera.GhostImageButton
         android:id="@+id/preview_shots"
         android:layout_width="@dimen/onscreen_button_size"
         android:layout_height="@dimen/onscreen_button_size"
