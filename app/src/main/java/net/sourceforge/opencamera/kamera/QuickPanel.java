@@ -61,7 +61,7 @@ public class QuickPanel {
     private static final int TAB_MODE = 1;
     private static final int TAB_TIMER = 2;
     private static final int TAB_FRAME = 3;
-    private static final String[] TAB_NAMES = {"Görüntü", "Mod", "Zamanlayıcı", "Çerçeve"};
+    private static final String[] TAB_NAMES = {"Görüntü", "Mod", "Süre", "Çerçeve"};
 
     private static final long ANIM_PANEL_MS = 220;
 
@@ -93,7 +93,22 @@ public class QuickPanel {
         }
     };
 
-    private final Runnable delayedRebuild = this::rebuild;
+    private int waitTicks;
+    /** Kamera yeniden açılırken bekler; hazır olunca paneli bir kez yeniden çizer. */
+    private final Runnable delayedRebuild = new Runnable() {
+        @Override
+        public void run() {
+            if( !open )
+                return;
+            Preview preview = main.getPreview();
+            boolean ready = preview != null && preview.getCameraController() != null
+                    && preview.openCameraAttempted() && preview.isPreviewStarted();
+            if( ready || ++waitTicks > 40 )
+                rebuild();
+            else
+                handler.postDelayed(this, 100);
+        }
+    };
 
     public QuickPanel(MainActivity main) {
         this.main = main;
@@ -189,7 +204,7 @@ public class QuickPanel {
         layer.requestApplyInsets();
         // panel ekranın yarısı kadar
         layer.addOnLayoutChangeListener((v, l, t, rr, b, ol, ot, or, ob) -> {
-            int h = (b - t) / 2;
+            int h = panelHeight();
             ViewGroup.LayoutParams lp = panel.getLayoutParams();
             if( h > 0 && lp.height != h ) {
                 lp.height = h;
@@ -240,13 +255,22 @@ public class QuickPanel {
             tab = TAB_IMAGE;
         rebuild();
         scroll.scrollTo(0, 0);
-        layer.setVisibility(View.VISIBLE);
+        int h = panelHeight();
+        ViewGroup.LayoutParams lp = panel.getLayoutParams();
+        if( h > 0 && lp.height != h ) {
+            lp.height = h;
+            panel.setLayoutParams(lp);
+        }
         panel.animate().cancel();
-        panel.post(() -> {
-            float h = panel.getHeight() > 0 ? panel.getHeight() : layer.getHeight() / 2f;
-            panel.setTranslationY(h);
-            panel.animate().translationY(0).setDuration(ANIM_PANEL_MS).setInterpolator(easing).start();
-        });
+        panel.setTranslationY(h > 0 ? h : 10000);
+        layer.setVisibility(View.VISIBLE);
+        panel.animate().translationY(0).setDuration(ANIM_PANEL_MS).setInterpolator(easing).start();
+    }
+
+    private int panelHeight() {
+        View parent = (View)layer.getParent();
+        int full = parent != null && parent.getHeight() > 0 ? parent.getHeight() : main.getResources().getDisplayMetrics().heightPixels;
+        return full / 2;
     }
 
     public void close() {
@@ -284,10 +308,15 @@ public class QuickPanel {
 
     /** Ayar değişince paneli yeniden çiz; kamera yeniden açılıyorsa bir süre sonra bir daha çiz. */
     private void afterChange(boolean cameraReopens) {
-        rebuild();
         handler.removeCallbacks(delayedRebuild);
-        if( cameraReopens )
-            handler.postDelayed(delayedRebuild, 700);
+        if( cameraReopens ) {
+            // seçili çip zaten yerinde boyandı; kamera açılana kadar paneli olduğu gibi bırak
+            waitTicks = 0;
+            handler.postDelayed(delayedRebuild, 150);
+        }
+        else {
+            rebuild();
+        }
     }
 
     // ---- içerik ----
@@ -312,13 +341,19 @@ public class QuickPanel {
                     chipScroll.put((String)tag, hs.getScrollX());
             }
         }
-        buildTabs();
-        content.removeAllViews();
         Preview preview = main.getPreview();
         if( preview == null || preview.getCameraController() == null ) {
-            addNote("Kamera açılıyor…");
+            // kamera yeniden açılıyor: mevcut içeriği koru, hazır olunca tekrar dene
+            if( content.getChildCount() == 0 )
+                addNote("Kamera açılıyor…");
+            waitTicks = 0;
+            handler.removeCallbacks(delayedRebuild);
+            handler.postDelayed(delayedRebuild, 100);
             return;
         }
+        final int scrollY = scroll.getScrollY();
+        buildTabs();
+        content.removeAllViews();
         try {
             switch( tab ) {
                 case TAB_MODE:
@@ -341,6 +376,20 @@ public class QuickPanel {
         }
         if( content.getChildCount() == 0 )
             addNote("Bu sekmede bu kamerada değiştirilebilecek ayar yok.");
+        beforeDraw(scroll, () -> scroll.scrollTo(0, scrollY));
+    }
+
+    /** Görünüm çizilmeden hemen önce (yerleşim bitince) bir kez çalıştırır: kaydırma konumu titremeden geri gelsin. */
+    private static void beforeDraw(View v, Runnable r) {
+        v.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if( v.getViewTreeObserver().isAlive() )
+                    v.getViewTreeObserver().removeOnPreDrawListener(this);
+                r.run();
+                return true;
+            }
+        });
     }
 
     private void buildTabs() {
@@ -437,11 +486,20 @@ public class QuickPanel {
             chip.setTextColor(sel ? cAccentInk : cInk);
             chip.setBackground(roundRect(sel ? cAccent : cSurface2, dp(18)));
             chip.setOnClickListener(v -> {
-                if( index == selected )
+                if( v.isSelected() )
                     return;
                 v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                for(int j = 0; j < chips.getChildCount(); j++) {
+                    TextView c = (TextView)chips.getChildAt(j);
+                    boolean on = c == v;
+                    c.setSelected(on);
+                    c.setTextColor(on ? cAccentInk : cInk);
+                    c.setBackground(roundRect(on ? cAccent : cSurface2, dp(18)));
+                }
+                valueView.setText(labels.get(index));
                 onPick.pick(index);
             });
+            chip.setSelected(sel);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
             if( i > 0 )
                 clp.setMarginStart(dp(8));
@@ -453,11 +511,11 @@ public class QuickPanel {
 
         Integer saved = chipScroll.get(name);
         if( saved != null ) {
-            hs.post(() -> hs.scrollTo(saved, 0));
+            beforeDraw(hs, () -> hs.scrollTo(saved, 0));
         }
         else if( !scrolledOnce.contains(name) && selected > 0 ) {
             scrolledOnce.add(name);
-            hs.post(() -> {
+            beforeDraw(hs, () -> {
                 View c = chips.getChildAt(selected);
                 if( c != null ) {
                     int x = c.getLeft() - (hs.getWidth() - c.getWidth()) / 2;
@@ -500,7 +558,10 @@ public class QuickPanel {
                 int current = preview.getCurrentExposure();
                 int selected = nearestIndex(values, current);
                 addSetting("Pozlama", formatEv(current * step) + " EV", labels, selected, i -> {
-                    preview.setExposure(values.get(i));
+                    CameraController cc = preview.getCameraController();
+                    int v = values.get(i);
+                    if( cc != null && cc.setExposureCompensation(v) )
+                        main.getApplicationInterface().setExposureCompensationPref(v);
                     afterChange(false);
                 });
             }
@@ -548,7 +609,7 @@ public class QuickPanel {
             if( values.size() > 1 ) {
                 int selected = current == null ? -1 : values.indexOf(current);
                 addSetting("Odak", current == null ? "" : focusLabel(current), labels, selected, i -> {
-                    preview.updateFocus(values.get(i), false, true);
+                    preview.updateFocus(values.get(i), true, true);
                     afterChange(false);
                 });
             }
@@ -601,7 +662,7 @@ public class QuickPanel {
                     // otomatiğe dönünce enstantaneyi de sıfırla
                     editor.putLong(PreferenceKeys.ExposureTimePreferenceKey, CameraController.EXPOSURE_TIME_DEFAULT);
                     editor.apply();
-                    main.updateForSettings(true, "ISO: Oto");
+                    main.updateForSettings(true, "");
                     afterChange(true);
                 }
                 else if( old.equals(CameraController.ISO_DEFAULT) ) {
@@ -610,12 +671,14 @@ public class QuickPanel {
                     if( cc != null && cc.captureResultHasExposureTime() )
                         editor.putLong(PreferenceKeys.ExposureTimePreferenceKey, cc.captureResultExposureTime());
                     editor.apply();
-                    main.updateForSettings(true, "ISO: " + option);
+                    main.updateForSettings(true, "");
                     afterChange(true);
                 }
                 else {
                     editor.apply();
-                    preview.setISO(Integer.parseInt(option));
+                    CameraController cc = preview.getCameraController();
+                    if( cc != null )
+                        cc.setISO(Integer.parseInt(option));
                     afterChange(false);
                 }
             });
@@ -776,7 +839,7 @@ public class QuickPanel {
     private void changePhotoMode(ModeOption option) {
         SharedPreferences sp = prefs();
         sp.edit().putString(PreferenceKeys.PhotoModePreferenceKey, option.prefValue).apply();
-        String toast = option.label;
+        String toast = ""; // panel zaten seçimi gösteriyor
         if( option.mode == MyApplicationInterface.PhotoMode.HDR && !sp.contains(PreferenceKeys.HDRInfoPreferenceKey) ) {
             close();
             main.getMainUI().showInfoDialog(R.string.photo_mode_hdr, R.string.hdr_info, PreferenceKeys.HDRInfoPreferenceKey);
