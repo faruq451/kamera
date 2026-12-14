@@ -1,1 +1,1 @@
-Düzeltme: video kalitesinde 4:3 2608x1960 yanlışlıkla 1080p sayılıyordu. Artık sadece gerçek 4K, 1080p ve 720p var; yanlış seçilmiş olan bir kez 1080p'ye çevrilir.
+Geniş açı: telefonda geniş açı lensi varsa zoom düğmelerinin başında .6 gibi bir düğme çıkar; dokununca geniş açıya, 1'e dokununca ana kameraya geçer.

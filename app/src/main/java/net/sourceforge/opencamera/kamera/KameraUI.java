@@ -98,7 +98,22 @@ public class KameraUI {
     private OrientationEventListener orientationListener;
     private int deviceOrientation = 0; // 0, 90, 180, 270 (saat yönünde)
 
-    private final List<Float> zoomStops = new ArrayList<>();
+    /** Zoom düğmesi: gösterilen değer (ana kameraya göre), hangi kamera ve o kamerada hangi zoom. */
+    private static final class ZoomStop {
+        final float display;
+        final int cameraId;
+        final float ratio;
+
+        ZoomStop(float display, int cameraId, float ratio) {
+            this.display = display;
+            this.cameraId = cameraId;
+            this.ratio = ratio;
+        }
+    }
+
+    private final List<ZoomStop> zoomStops = new ArrayList<>();
+    private Lenses lenses;
+    private float pendingZoom = 0; // lens değişince yeni kamerada uygulanacak zoom
     private String zoomStopsKey = "";
     private String lastFlashValue = "";
 
@@ -1201,20 +1216,43 @@ public class KameraUI {
 
     // ---- zoom ----
 
+    private Lenses lenses() {
+        if( lenses == null )
+            lenses = Lenses.detect(main);
+        return lenses;
+    }
+
+    /** Geniş açıdayken gösterilen zoom ana kameraya göre (ör. 0.6 × kamera zoom'u). */
+    private float displayBase(int cameraId) {
+        Lenses l = lenses();
+        return l.hasUltraWide() && cameraId == l.ultraWide ? l.ultraWideFactor : 1f;
+    }
+
     private void refreshZoom(Preview preview, boolean recording) {
         if( preview.getCameraController() == null )
             return;
-        if( !preview.supportsZoom() ) {
+        int camId = preview.getCameraId();
+        Lenses l = lenses();
+        boolean lensStops = l.hasUltraWide() && (camId == l.main || camId == l.ultraWide);
+
+        // lens değişti: bekleyen zoom'u yeni kamerada uygula (ör. geniş açıdan "2"ye dokunuldu)
+        if( pendingZoom > 0 && camId == l.main && preview.supportsZoom() ) {
+            float z = pendingZoom;
+            pendingZoom = 0;
+            zoomToRatio(z, false);
+        }
+
+        if( !preview.supportsZoom() && !lensStops ) {
             zoomRow.setVisibility(View.GONE);
             zoomStopsKey = "";
             return;
         }
-        float min = preview.getMinZoomRatio();
-        float max = preview.getMaxZoomRatio();
-        String key = preview.getCameraId() + ":" + min + ":" + max;
+        float min = preview.supportsZoom() ? preview.getMinZoomRatio() : 1f;
+        float max = preview.supportsZoom() ? preview.getMaxZoomRatio() : 1f;
+        String key = camId + ":" + min + ":" + max;
         if( !key.equals(zoomStopsKey) ) {
             zoomStopsKey = key;
-            rebuildZoomStops(min, max);
+            rebuildZoomStops(camId, min, max, lensStops);
         }
         if( zoomStops.size() < 2 ) {
             zoomRow.setVisibility(View.GONE);
@@ -1223,16 +1261,22 @@ public class KameraUI {
         if( zoomRow.getVisibility() == View.GONE )
             zoomRow.setVisibility(View.INVISIBLE); // konum hesaplanınca görünür olur
 
-        float current = preview.getZoomRatio();
-        int selected = 0;
+        float current = displayBase(camId) * (preview.supportsZoom() ? preview.getZoomRatio() : 1f);
+        // seçili: bu lensteki, şu anki zoom'u geçmeyen en büyük düğme
+        int selected = -1;
         for(int i = 0; i < zoomStops.size(); i++) {
-            if( current + 0.01f >= zoomStops.get(i) )
+            ZoomStop st = zoomStops.get(i);
+            if( st.cameraId != camId )
+                continue;
+            if( selected < 0 || current + 0.01f >= st.display )
                 selected = i;
         }
+        if( selected < 0 )
+            selected = 0;
         for(int i = 0; i < zoomRow.getChildCount(); i++) {
             TextView pill = (TextView)zoomRow.getChildAt(i);
             boolean isSel = i == selected;
-            String text = isSel ? formatZoom(current) + "×" : formatZoom(zoomStops.get(i));
+            String text = isSel ? formatZoom(current) + "×" : formatZoom(zoomStops.get(i).display);
             if( !text.contentEquals(pill.getText()) )
                 pill.setText(text);
             pill.setTextColor(isSel ? colorAccent : colorInk);
@@ -1247,13 +1291,24 @@ public class KameraUI {
         }
     }
 
-    private void rebuildZoomStops(float min, float max) {
+    private void rebuildZoomStops(int camId, float min, float max, boolean lensStops) {
         zoomStops.clear();
-        if( min < 0.95f )
-            zoomStops.add(min);
-        zoomStops.add(1.0f);
-        if( max >= 2.0f )
-            zoomStops.add(2.0f);
+        Lenses l = lenses();
+        if( lensStops ) {
+            // iPhone/Xiaomi: geniş açı lensi, 1× ve 2× (ana kamerada)
+            zoomStops.add(new ZoomStop(l.ultraWideFactor, l.ultraWide, 1f));
+            zoomStops.add(new ZoomStop(1f, l.main, 1f));
+            boolean mainHas2x = camId != l.main || max >= 2.0f;
+            if( mainHas2x )
+                zoomStops.add(new ZoomStop(2f, l.main, 2f));
+        }
+        else {
+            if( min < 0.95f )
+                zoomStops.add(new ZoomStop(min, camId, min));
+            zoomStops.add(new ZoomStop(1f, camId, 1f));
+            if( max >= 2.0f )
+                zoomStops.add(new ZoomStop(2f, camId, 2f));
+        }
         zoomRow.removeAllViews();
         int size = (int)(36 * density + 0.5f);
         int gap = (int)(8 * density + 0.5f);
@@ -1271,6 +1326,21 @@ public class KameraUI {
                 lp.setMarginStart(gap);
             zoomRow.addView(pill, lp);
         }
+    }
+
+    /** Zoom düğmesine dokunuldu: aynı lensteyse zoom yap, başka lensse o kameraya geç. */
+    private void onZoomStop(ZoomStop st) {
+        Preview preview = main.getPreview();
+        if( st.cameraId == preview.getCameraId() ) {
+            zoomToRatio(st.ratio, true);
+            return;
+        }
+        if( preview.isVideoRecording() || preview.isTakingPhotoOrOnTimer() )
+            return; // kayıt/çekim sırasında lens değiştirilemez
+        closeAll();
+        evHandle.setVisibility(View.GONE);
+        pendingZoom = st.ratio > 1.01f ? st.ratio : 0;
+        main.userSwitchToCamera(st.cameraId, null);
     }
 
     private static String formatZoom(float r) {
@@ -1315,13 +1385,13 @@ public class KameraUI {
         switch( e.getActionMasked() ) {
             case MotionEvent.ACTION_DOWN:
                 dragStartX = e.getRawX();
-                dragStartRatio = preview.getZoomRatio();
+                dragStartRatio = preview.supportsZoom() ? preview.getZoomRatio() : 1f;
                 lastDetent = (int)Math.floor(dragStartRatio);
                 dragging = false;
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float dx = e.getRawX() - dragStartX;
-                if( !dragging && Math.abs(dx) > 8 * density )
+                if( !dragging && Math.abs(dx) > 8 * density && preview.supportsZoom() )
                     dragging = true;
                 if( dragging ) {
                     float target = dragStartRatio * (float)Math.exp(dx / (120f * density));
@@ -1342,7 +1412,7 @@ public class KameraUI {
                         View child = zoomRow.getChildAt(i);
                         if( x <= child.getRight() + 4 * density || i == zoomRow.getChildCount() - 1 ) {
                             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                            zoomToRatio(zoomStops.get(i), true);
+                            onZoomStop(zoomStops.get(i));
                             break;
                         }
                     }
