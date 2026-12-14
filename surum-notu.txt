@@ -1,6 +1,1 @@
-iPhone ve Xiaomi'nin ortak kararları uygulandı:
-- Önizlemeye dokununca odak noktasının yanında güneş çıkar; yukarı/aşağı sürükleyerek parlaklığı ayarla.
-- Telefon yüksek çözünürlük sunuyorsa üstte "64MP" gibi bir düğme var (sarı = açık).
-- Videoda üstte çözünürlük ve kare hızı (ör. 1080p · 30); dokununca 30/60 seçilebilir.
-- Sağ üstteki menüde HDR, ızgara, deklanşör sesi ve ayarlar.
-- Pro modda sıra Xiaomi gibi: BD, Odak, Hız, ISO, EV.
+Videoda üstteki yazı artık kare hızını da gösteriyor (ör. 1080p · 30). Telefon 60 kareyi sadece yüksek hızlı modda veriyorsa da 60 seçeneği çıkıyor.

@@ -428,7 +428,7 @@ public class KameraUI {
         String label = "";
         try {
             if( mode != Modes.Mode.PANORAMA )
-                label = video ? options.currentVideoRes() : options.currentRatio();
+                label = video ? options.valueLabel(Options.Kind.VIDEO_RES) : options.currentRatio();
         }
         catch(RuntimeException e) {
             MyDebug.logStackTrace(TAG, "ratio failed", e);

@@ -349,7 +349,8 @@ final class Options {
             return null;
         Group g = new Group(Kind.FPS);
         g.add("30", "default");
-        if( p.getVideoQualityHander().videoSupportsFrameRate(60) && !p.fpsIsHighSpeed("60") )
+        // bazı telefonlar 60 kareyi sadece "yüksek hızlı" oturumda verir; Open Camera ikisini de kaydedebilir
+        if( p.getVideoQualityHander().videoSupportsFrameRate(60) || p.fpsIsHighSpeed("60") )
             g.add("60", "60");
         g.selected = g.labels.indexOf(currentFps());
         return g.size() >= 2 ? g : null;
