@@ -1,5 +1,4 @@
-Tek el kullanımı: üst çubuk simgeleri aşağı iner.
-- Önizlemede aşağı kaydırınca üst çubuktaki simgeler alta, deklanşörün üstüne iner; üstte görünmez. Yukarı kaydırınca (ya da önizlemeye dokununca) geri çıkar
-- Alttayken flaş, süre, oran gibi seçenekler de altta açılır
-- Üç çizgi yerine ˅ simgesi: basınca bir kat daha açılır, ek ayarlar (HDR, ızgara, ses, ayarlar) üst sıranın sütunlarına hizalı simgeler olarak görünür. Altta da aynı ˅ ile açılır
-- Aynı anda tek taraf açık olur
+Tek el kutusu ekranın ortasında.
+- Aşağı kaydırınca simgeler zoom düğmelerinin hemen üstünde, yuvarlak köşeli bir kutuda ızgara olarak açılır (5 sütun)
+- Flaş, süre, oran seçenekleri de aynı kutunun içinde, ızgaranın üstünde çıkar
+- Kutuya dokunmak önizlemeyi kapatmaz; dışına dokununca ya da yukarı kaydırınca kapanır
