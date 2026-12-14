@@ -62,11 +62,16 @@ public class SettingsScreen {
 
     private FrameLayout host;
     private final List<View> stack = new ArrayList<>();
+    /** Her sayfanın kurucusu: geri dönünce sayfa yeniden kurulur (bağlı ayarlar görünsün/gizlensin). null = yeniden kurulmaz. */
+    private final List<PageBuilder> builders = new ArrayList<>();
+
+    private interface PageBuilder {
+        View build();
+    }
     private int insetTop, insetBottom;
     private boolean open;
     private boolean changed;
     private boolean locationTurnedOn;
-    private ScrollView mainScroll;
 
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
         @Override
@@ -132,8 +137,8 @@ public class SettingsScreen {
         locationTurnedOn = false;
         host.removeAllViews();
         stack.clear();
-        View page = buildMainPage();
-        push(page, false);
+        builders.clear();
+        pushBuilt(this::buildMainPage, false);
         host.setVisibility(View.VISIBLE);
         host.setTranslationX(host.getWidth() > 0 ? host.getWidth() : main.getResources().getDisplayMetrics().widthPixels);
         host.animate().translationX(0).setDuration(220).setInterpolator(easing).start();
@@ -151,6 +156,7 @@ public class SettingsScreen {
                         host.setVisibility(View.GONE);
                         host.removeAllViews();
                         stack.clear();
+                        builders.clear();
                     }
                 }).start();
         applyChanges();
@@ -184,6 +190,7 @@ public class SettingsScreen {
     private void push(View page, boolean animate) {
         View below = stack.isEmpty() ? null : stack.get(stack.size() - 1);
         stack.add(page);
+        builders.add(null);
         applyInsets(page);
         host.addView(page, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if( animate ) {
@@ -199,13 +206,50 @@ public class SettingsScreen {
         if( stack.size() <= 1 )
             return;
         final View top = stack.remove(stack.size() - 1);
+        builders.remove(builders.size() - 1);
+        // alttaki sayfa yeni değerlerle yeniden kurulur, sonra yerine kayar
+        rebuildAt(stack.size() - 1);
         View below = stack.get(stack.size() - 1);
         float w = host.getWidth();
         top.animate().translationX(w).setDuration(220).setInterpolator(easing)
                 .withEndAction(() -> host.removeView(top)).start();
         below.animate().translationX(0).setDuration(220).setInterpolator(easing).start();
-        if( stack.size() == 1 )
-            refreshMainPage();
+    }
+
+    private void pushBuilt(PageBuilder builder, boolean animate) {
+        push(builder.build(), animate);
+        builders.set(builders.size() - 1, builder);
+    }
+
+    private void pushBuilt(PageBuilder builder) {
+        pushBuilt(builder, true);
+    }
+
+    /** Sayfayı yerinde yeniden kur, kaydırma konumu korunur. */
+    private void rebuildAt(int index) {
+        if( index < 0 || index >= stack.size() || builders.get(index) == null )
+            return;
+        View old = stack.get(index);
+        int y = old.getTag() instanceof ScrollView ? ((ScrollView)old.getTag()).getScrollY() : 0;
+        View fresh = builders.get(index).build();
+        fresh.setTranslationX(old.getTranslationX());
+        stack.set(index, fresh);
+        applyInsets(fresh);
+        host.addView(fresh, host.indexOfChild(old), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        host.removeView(old);
+        if( fresh.getTag() instanceof ScrollView ) {
+            final ScrollView sv = (ScrollView)fresh.getTag();
+            sv.post(() -> sv.scrollTo(0, y));
+        }
+    }
+
+    /** Bağlı ayarları olan bir anahtar değişince: anahtar animasyonu bitsin, sonra sayfa yeniden kurulsun. */
+    private void rebuildTopSoon() {
+        final int index = stack.size() - 1;
+        host.postDelayed(() -> {
+            if( open && stack.size() - 1 == index )
+                rebuildAt(index);
+        }, 180);
     }
 
     private void applyInsets(View page) {
@@ -252,30 +296,15 @@ public class SettingsScreen {
         return page;
     }
 
-    private void refreshMainPage() {
-        if( stack.isEmpty() )
-            return;
-        View old = stack.get(0);
-        int y = mainScroll != null ? mainScroll.getScrollY() : 0;
-        View fresh = buildMainPage();
-        stack.set(0, fresh);
-        applyInsets(fresh);
-        host.addView(fresh, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        host.removeView(old);
-        final ScrollView sv = mainScroll;
-        sv.post(() -> sv.scrollTo(0, y));
-    }
-
     // ---- ana sayfa ----
 
     private View buildMainPage() {
         LinearLayout[] b = new LinearLayout[1];
         LinearLayout page = page("Ayarlar", b);
-        mainScroll = (ScrollView)page.getTag();
         LinearLayout body = b[0];
         final SharedPreferences sp = prefs();
 
-        // Fotoğraf
+        // Sık kullanılanlar burada; ayrıntılar "Gelişmiş ayarlar"da konularına göre.
         LinearLayout card = section(body, "Fotoğraf");
         choiceRow(card, "Fotoğraf kalitesi", "Yüksek kalite daha büyük dosya demek.",
                 new String[]{"Çok yüksek", "Yüksek", "Normal"}, new String[]{"100", "95", "90"},
@@ -293,9 +322,6 @@ public class SettingsScreen {
                     else if( inPhoto && !on && pm.equals("preference_photo_mode_noise_reduction") )
                         putString(PreferenceKeys.PhotoModePreferenceKey, "preference_photo_mode_std");
                 });
-        switchRow(card, "Hızlı işleme (GPU)", "Akıllı fotoğrafın son adımını ekran kartında yapar. Kapalıyken işlemci kullanılır (daha yavaş).",
-                () -> sp.getBoolean(GpuBrighten.PREF, true),
-                on -> putBoolean(GpuBrighten.PREF, on));
         switchRow(card, "Ön kamerayı aynala", "Selfie, ekranda gördüğün gibi kaydedilir.",
                 () -> "preference_front_camera_mirror_photo".equals(sp.getString(PreferenceKeys.FrontCameraMirrorKey, "preference_front_camera_mirror_no")),
                 on -> putString(PreferenceKeys.FrontCameraMirrorKey, on ? "preference_front_camera_mirror_photo" : "preference_front_camera_mirror_no"));
@@ -306,12 +332,9 @@ public class SettingsScreen {
                     if( on )
                         locationTurnedOn = true;
                 });
-        switchRow(card, "Tarih damgası", "Fotoğrafın köşesine tarih ve saati yazar.",
-                () -> "preference_stamp_yes".equals(sp.getString(PreferenceKeys.StampPreferenceKey, "preference_stamp_no")),
-                on -> putString(PreferenceKeys.StampPreferenceKey, on ? "preference_stamp_yes" : "preference_stamp_no"));
 
-        // Çekim
         card = section(body, "Çekim");
+        boolPref(card, "Yüz algılama", "Yüzleri bulup odağı ve pozlamayı onlara göre ayarlar.", "preference_face_detection", false);
         choiceRow(card, "Ses tuşları", "Telefonun ses tuşlarına basınca ne olsun.",
                 new String[]{"Deklanşör", "Zoom", "Ses düzeyi"}, new String[]{"volume_take_photo", "volume_zoom", "volume_nothing"},
                 () -> sp.getString(PreferenceKeys.VolumeKeysPreferenceKey, "volume_take_photo"),
@@ -319,6 +342,92 @@ public class SettingsScreen {
         switchRow(card, "Deklanşör sesi", "Fotoğraf çekerken ses çıkarır.",
                 () -> sp.getBoolean(PreferenceKeys.ShutterSoundPreferenceKey, true),
                 on -> putBoolean(PreferenceKeys.ShutterSoundPreferenceKey, on));
+
+        card = section(body, "Video");
+        switchRow(card, "Görüntü sabitleme", "Yürürken çekimde titremeyi azaltır; görüntüyü biraz kırpar.",
+                () -> sp.getBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, true),
+                on -> putBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, on));
+        switchRow(card, "Ses kaydı", "Videoya mikrofondan ses kaydeder.",
+                () -> sp.getBoolean(PreferenceKeys.RecordAudioPreferenceKey, true),
+                on -> putBoolean(PreferenceKeys.RecordAudioPreferenceKey, on));
+        choiceRow(card, "Video biçimi", "Verimli: aynı kalitede daha küçük dosya, eski cihazlarda açılmayabilir.",
+                new String[]{"Uyumlu (H.264)", "Verimli (HEVC)"},
+                new String[]{"preference_video_output_format_default", "preference_video_output_format_mpeg4_hevc"},
+                () -> {
+                    String v = sp.getString(PreferenceKeys.VideoFormatPreferenceKey, "preference_video_output_format_default");
+                    return v.equals("preference_video_output_format_mpeg4_hevc") ? v : "preference_video_output_format_default";
+                },
+                v -> putString(PreferenceKeys.VideoFormatPreferenceKey, v));
+
+        card = section(body, "Ekran");
+        choiceRow(card, "Izgara", "Kadrajı dengelemek için önizlemede çizgiler.",
+                new String[]{"Kapalı", "3×3", "Altın oran", "4×2", "Çapraz"},
+                new String[]{"preference_grid_none", "preference_grid_3x3", "preference_grid_phi_3x3", "preference_grid_4x2", "preference_grid_diagonals"},
+                () -> sp.getString(PreferenceKeys.ShowGridPreferenceKey, "preference_grid_none"),
+                v -> putString(PreferenceKeys.ShowGridPreferenceKey, v));
+        switchRow(card, "Seviye çizgisi", "Telefonun yatay olup olmadığını gösteren çizgi.",
+                () -> sp.getBoolean(PreferenceKeys.ShowAngleLinePreferenceKey, false),
+                on -> putBoolean(PreferenceKeys.ShowAngleLinePreferenceKey, on));
+
+        card = section(body, "Genel");
+        actionRow(card, "Güncellemeleri denetle", "Sürüm " + versionName(), () -> {
+            if( main.getKameraUpdater() != null )
+                main.getKameraUpdater().checkNow();
+        });
+        actionRow(card, "Gelişmiş ayarlar", "Damga, video sınırları, önizleme yardımcıları, dosya adları ve daha fazlası.",
+                () -> pushBuilt(this::buildAdvancedPage));
+        return page;
+    }
+
+    // ---- gelişmiş ayarlar: konu sayfaları ----
+
+    private View buildAdvancedPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Gelişmiş ayarlar", b);
+        LinearLayout body = b[0];
+
+        LinearLayout card = section(body, "Çekim ve görüntü");
+        actionRow(card, "Çekim", "Dokunarak ve sesle çekim, tekrarlı çekim, zamanlayıcı.", () -> pushBuilt(this::buildAdvCapturePage));
+        actionRow(card, "Fotoğraf", "Dosya biçimi, odak önceliği, HDR, panorama, işleme.", () -> pushBuilt(this::buildAdvPhotoPage));
+        actionRow(card, "Damga", "Fotoğrafa tarih, saat, konum ya da kendi yazını ekle.", () -> pushBuilt(this::buildAdvStampPage));
+        actionRow(card, "Video", "Renk profili, ses kaynağı, süre ve boyut sınırları.", () -> pushBuilt(this::buildAdvVideoPage));
+
+        card = section(body, "Ekran");
+        actionRow(card, "Önizleme yardımcıları", "Odak vurgusu, zebra, histogram, kadraj yardımcıları.", () -> pushBuilt(this::buildAdvPreviewPage));
+        actionRow(card, "Ekran ve cihaz", "Ekran parlaklığı, kilit ekranı, titreşim, yön kilidi.", () -> pushBuilt(this::buildAdvDevicePage));
+
+        card = section(body, "Kayıt");
+        actionRow(card, "Dosya adları", "Fotoğraf ve video adlarının nasıl yazılacağı.", () -> pushBuilt(this::buildAdvFilesPage));
+        actionRow(card, "Konum ve gizlilik", "Pusula yönü, cihaz bilgisi, sanatçı ve telif hakkı.", () -> pushBuilt(this::buildAdvPrivacyPage));
+
+        card = section(body, "Diğer");
+        actionRow(card, "Çekim kaydı", "Her fotoğrafın süresi ve ayrıntıları. Kopyalayıp gönderebilirsin.",
+                () -> pushBuilt(this::buildLogPage));
+        actionRow(card, "Open Camera'nın özgün ayarları", "Nadir ayarlar: kayıt klasörü, uzaktan kumanda, ayarları yedekleme ve sıfırlama, lisanslar.", () -> {
+            close();
+            main.clickedSettings(null);
+        });
+        infoRow(card, "Sürüm", versionName());
+        infoRow(card, "Temel", "Open Camera 1.57 · GPL v3");
+        return page;
+    }
+
+    private View buildAdvCapturePage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Çekim", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+
+        LinearLayout card = section(body, "Deklanşörsüz çekim");
+        listPref(card, "Dokunarak çek", "Önizlemeye dokununca ya da iki kez dokununca fotoğraf çeker.",
+                "preference_touch_capture", R.array.preference_touch_capture_entries, R.array.preference_touch_capture_values, "none");
+        listPref(card, "Sesle çekim", "Alkış gibi yüksek bir ses duyunca fotoğraf çeker.",
+                "preference_audio_control", R.array.preference_audio_control_entries, R.array.preference_audio_control_values, "none");
+        if( !"none".equals(sp.getString("preference_audio_control", "none")) )
+            listPref(card, "Sesle çekim hassasiyeti", "Yüksek hassasiyet daha hafif seslerde de çeker.",
+                    "preference_audio_noise_control_sensitivity", R.array.preference_audio_noise_control_sensitivity_entries, R.array.preference_audio_noise_control_sensitivity_values, "0");
+
+        card = section(body, "Tekrarlı çekim");
         String[] repeatValues = main.getResources().getStringArray(R.array.preference_burst_mode_values);
         String[] repeatLabels = new String[repeatValues.length];
         for(int i = 0; i < repeatValues.length; i++)
@@ -338,46 +447,194 @@ public class SettingsScreen {
                     v -> putString(PreferenceKeys.RepeatIntervalPreferenceKey, v));
         }
 
-        // Video
-        card = section(body, "Video");
-        switchRow(card, "Görüntü sabitleme", "Yürürken çekimde titremeyi azaltır; görüntüyü biraz kırpar.",
-                () -> sp.getBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, true),
-                on -> putBoolean(PreferenceKeys.VideoStabilizationPreferenceKey, on));
-        switchRow(card, "Ses kaydı", "Videoya mikrofondan ses kaydeder.",
-                () -> sp.getBoolean(PreferenceKeys.RecordAudioPreferenceKey, true),
-                on -> putBoolean(PreferenceKeys.RecordAudioPreferenceKey, on));
-        choiceRow(card, "Video biçimi", "Verimli: aynı kalitede daha küçük dosya, eski cihazlarda açılmayabilir.",
-                new String[]{"Uyumlu (H.264)", "Verimli (HEVC)"},
-                new String[]{"preference_video_output_format_default", "preference_video_output_format_mpeg4_hevc"},
-                () -> {
-                    String v = sp.getString(PreferenceKeys.VideoFormatPreferenceKey, "preference_video_output_format_default");
-                    return v.equals("preference_video_output_format_mpeg4_hevc") ? v : "preference_video_output_format_default";
-                },
-                v -> putString(PreferenceKeys.VideoFormatPreferenceKey, v));
+        card = section(body, "Zamanlayıcı");
+        boolPref(card, "Bip sesi", "Geri sayımda her saniye bip sesi çıkarır.", "preference_timer_beep", true);
+        boolPref(card, "Geri sayımı sesli söyle", "Kalan saniyeleri sesli okur.", "preference_timer_speak", false);
 
-        // Ekran
-        card = section(body, "Ekran");
-        choiceRow(card, "Izgara", "Kadrajı dengelemek için önizlemede çizgiler.",
-                new String[]{"Kapalı", "3×3", "Altın oran", "4×2", "Çapraz"},
-                new String[]{"preference_grid_none", "preference_grid_3x3", "preference_grid_phi_3x3", "preference_grid_4x2", "preference_grid_diagonals"},
-                () -> sp.getString(PreferenceKeys.ShowGridPreferenceKey, "preference_grid_none"),
-                v -> putString(PreferenceKeys.ShowGridPreferenceKey, v));
-        switchRow(card, "Seviye çizgisi", "Telefonun yatay olup olmadığını gösteren çizgi.",
-                () -> sp.getBoolean(PreferenceKeys.ShowAngleLinePreferenceKey, false),
-                on -> putBoolean(PreferenceKeys.ShowAngleLinePreferenceKey, on));
+        card = section(body, "Odak");
+        boolPref(card, "Açılışta otomatik odakla", "Kamera açılınca bir kez odaklanır.", "preference_startup_focus", true);
+        boolPref(card, "Çekimden sonra önizlemeyi beklet", "Çektiğin fotoğraf ekranda kalır; devam etmek için dokunursun.", "preference_pause_preview", false);
+        return page;
+    }
 
-        // Genel
-        card = section(body, "Genel");
-        actionRow(card, "Güncellemeleri denetle", "Sürüm " + versionName(), () -> {
-            if( main.getKameraUpdater() != null )
-                main.getKameraUpdater().checkNow();
-        });
-        actionRow(card, "Çekim kaydı", "Her fotoğrafın süresi ve ayrıntıları. Kopyalayıp gönderebilirsin.",
-                () -> push(buildLogPage(), true));
-        actionRow(card, "Gelişmiş ayarlar", "Open Camera'nın bütün ayarları.", () -> {
-            close();
-            main.clickedSettings(null);
-        });
+    private View buildAdvPhotoPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Fotoğraf", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+
+        LinearLayout card = section(body, "Kayıt");
+        listPref(card, "Dosya biçimi", "JPEG her yerde açılır. WebP daha küçük, PNG kayıpsız ama çok büyük.",
+                "preference_image_format", R.array.preference_image_format_entries, R.array.preference_image_format_values, "preference_image_format_jpeg");
+        listPref(card, "Odak önceliği", "Hız: basınca hemen çeker. Netlik: önce odaklanmayı bekler.",
+                "preference_photo_optimise_focus", R.array.preference_photo_optimise_focus_entries, R.array.preference_photo_optimise_focus_values, "preference_photo_optimise_focus_latency");
+
+        card = section(body, "İşleme");
+        switchRow(card, "Hızlı işleme (GPU)", "Akıllı fotoğrafın son adımını ekran kartında yapar. Kapalıyken işlemci kullanılır (daha yavaş).",
+                () -> sp.getBoolean(GpuBrighten.PREF, true),
+                on -> putBoolean(GpuBrighten.PREF, on));
+
+        card = section(body, "HDR");
+        listPref(card, "Ton eşleme", "Parlak ve karanlık bölgelerin tek fotoğrafta nasıl birleştirileceği.",
+                "preference_hdr_tonemapping", R.array.preference_hdr_tonemapping_entries, R.array.preference_hdr_tonemapping_values, "preference_hdr_tonemapping_default");
+        listPref(card, "Kontrast artırma", "Akıllı: sadece gerektiğinde uygular.",
+                "preference_hdr_contrast_enhancement", R.array.preference_hdr_contrast_enhancement_entries, R.array.preference_hdr_contrast_enhancement_values, "preference_hdr_contrast_enhancement_smart");
+        boolPref(card, "Ayrı kareleri de kaydet", "HDR'yi oluşturan farklı pozlamalı kareleri de saklar.", "preference_hdr_save_expo", false);
+
+        card = section(body, "Panorama");
+        listPref(card, "Otomatik kırpma", "Panoramanın eğri kenarlarını keser.",
+                "preference_panorama_crop", R.array.preference_panorama_crop_entries, R.array.preference_panorama_crop_values, "preference_panorama_crop_on");
+        return page;
+    }
+
+    private View buildAdvStampPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Damga", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+        boolean dateOn = "preference_stamp_yes".equals(sp.getString(PreferenceKeys.StampPreferenceKey, "preference_stamp_no"));
+        boolean textOn = !sp.getString("preference_textstamp", "").isEmpty();
+
+        LinearLayout card = section(body, "Tarih ve saat");
+        switchRowRebuild(card, "Tarih ve saat damgası", "Fotoğrafın köşesine tarih ve saati yazar.",
+                () -> "preference_stamp_yes".equals(sp.getString(PreferenceKeys.StampPreferenceKey, "preference_stamp_no")),
+                on -> putString(PreferenceKeys.StampPreferenceKey, on ? "preference_stamp_yes" : "preference_stamp_no"));
+        if( dateOn ) {
+            listPref(card, "Tarih biçimi", null, "preference_stamp_dateformat", R.array.preference_stamp_dateformat_entries, R.array.preference_stamp_dateformat_values, "preference_stamp_dateformat_default");
+            listPref(card, "Saat biçimi", null, "preference_stamp_timeformat", R.array.preference_stamp_timeformat_entries, R.array.preference_stamp_timeformat_values, "preference_stamp_timeformat_default");
+            listPref(card, "Konum biçimi", "Konum bilgisi açıksa koordinatlar da yazılır.", "preference_stamp_gpsformat", R.array.preference_stamp_gpsformat_entries, R.array.preference_stamp_gpsformat_values, "preference_stamp_gpsformat_default");
+            listPref(card, "Mesafe birimi", null, "preference_units_distance", R.array.preference_units_distance_entries, R.array.preference_units_distance_values, "preference_units_distance_m");
+        }
+
+        card = section(body, "Kendi yazın");
+        textPref(card, "Metin damgası", "Her fotoğrafa eklenecek yazı (ör. adın).", "preference_textstamp", "");
+
+        if( dateOn || textOn ) {
+            card = section(body, "Görünüm");
+            listPref(card, "Yazı boyutu", null, "preference_stamp_fontsize", R.array.preference_stamp_fontsize_entries, R.array.preference_stamp_fontsize_values, "12");
+            listPref(card, "Yazı rengi", null, "preference_stamp_font_color", R.array.preference_angle_highlight_color_entries, R.array.preference_angle_highlight_color_values, "#ffffff");
+            listPref(card, "Yazı stili", null, "preference_stamp_style", R.array.preference_stamp_style_entries, R.array.preference_stamp_style_values, "preference_stamp_style_shadowed");
+        }
+        return page;
+    }
+
+    private View buildAdvVideoPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Video", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+
+        LinearLayout card = section(body, "Görüntü");
+        listPref(card, "Renk profili", "Log profilleri sonradan renk düzenlemek için daha düz görüntü verir.",
+                "preference_video_log", R.array.preference_video_log_entries, R.array.preference_video_log_values, "off");
+        boolPref(card, "Kayıtta ekranı kilitle", "Kayıt sırasında yanlışlıkla dokunmaları engeller.", "preference_lock_video", false);
+
+        card = section(body, "Ses");
+        listPref(card, "Ses kaynağı", null, "preference_record_audio_src", R.array.preference_record_audio_src_entries, R.array.preference_record_audio_src_values, "audio_src_camcorder");
+        listPref(card, "Ses kanalları", null, "preference_record_audio_channels", R.array.preference_record_audio_channels_entries, R.array.preference_record_audio_channels_values, "audio_default");
+        boolPref(card, "Ses seviyesi göstergesi", "Kayıt sırasında mikrofonun duyduğu seviyeyi gösterir.", "preference_show_video_max_amp", false);
+
+        card = section(body, "Sınırlar");
+        listPref(card, "En uzun süre", "Bu süre dolunca kayıt durur.", "preference_video_max_duration", R.array.preference_video_max_duration_entries, R.array.preference_video_max_duration_values, "0");
+        if( !"0".equals(sp.getString("preference_video_max_duration", "0")) )
+            listPref(card, "Süre dolunca yeniden başlat", "Kaç kez yeni bir dosyayla devam edileceği.", "preference_video_restart", R.array.preference_video_restart_entries, R.array.preference_video_restart_values, "0");
+        listPref(card, "En büyük dosya boyutu", null, "preference_video_max_filesize", R.array.preference_video_max_filesize_entries, R.array.preference_video_max_filesize_values, "0");
+        if( !"0".equals(sp.getString("preference_video_max_filesize", "0")) )
+            boolPref(card, "Sınırda yeni dosyaya geç", "Boyut dolunca kayıt yeni bir dosyada sürer.", "preference_video_restart_max_filesize", true);
+
+        card = section(body, "Altyazı");
+        String[] subValues = main.getResources().getStringArray(R.array.preference_video_subtitle_values);
+        if( subValues.length == 2 )
+            choiceRow(card, "Tarih ve konum altyazısı", "Videonun yanına zaman ve konum bilgisini altyazı dosyası olarak kaydeder.",
+                    new String[]{"Kapalı", "Açık"}, subValues,
+                    () -> sp.getString("preference_video_subtitle", subValues[0]),
+                    v -> putString("preference_video_subtitle", v));
+        return page;
+    }
+
+    private View buildAdvPreviewPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Önizleme yardımcıları", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+
+        LinearLayout card = section(body, "Netlik");
+        listPref(card, "Odak vurgusu", "Net olan kenarları renkle gösterir; elle odakta işe yarar.",
+                "preference_focus_peaking", R.array.preference_focus_peaking_entries, R.array.preference_focus_peaking_values, "preference_focus_peaking_off");
+        if( !"preference_focus_peaking_off".equals(sp.getString("preference_focus_peaking", "preference_focus_peaking_off")) )
+            listPref(card, "Vurgu rengi", null, "preference_focus_peaking_color", R.array.preference_angle_highlight_color_entries, R.array.preference_angle_highlight_color_values, "#ffffff");
+        listPref(card, "Odak yardımı", "Elle odaklarken önizlemeyi büyütür.",
+                "preference_focus_assist", R.array.preference_focus_assist_entries, R.array.preference_focus_assist_values, "0");
+
+        card = section(body, "Pozlama");
+        listPref(card, "Zebra çizgileri", "Fazla parlak (patlamış) yerleri çizgilerle gösterir.",
+                "preference_zebra_stripes", R.array.preference_zebra_stripes_entries, R.array.preference_zebra_stripes_values, "0");
+        listPref(card, "Histogram", "Parlaklık dağılımını grafikle gösterir.",
+                "preference_histogram", R.array.preference_histogram_entries, R.array.preference_histogram_values, "preference_histogram_off");
+
+        card = section(body, "Kadraj");
+        boolPref(card, "Eğim çizgileri", "Telefonun öne-arkaya eğimini gösterir.", "preference_show_pitch_lines", false);
+        listPref(card, "Kırpma yardımcısı", "Sonradan kırpacağın oranı önizlemede çizer.",
+                "preference_crop_guide", R.array.preference_crop_guide_entries, R.array.preference_crop_guide_values, "crop_guide_none");
+        listPrefExcept(card, "Hayalet görüntü", "Son fotoğrafı önizlemenin üstüne yarı saydam koyar; aynı kadrajı yakalamak için.",
+                "preference_ghost_image", R.array.preference_ghost_image_entries, R.array.preference_ghost_image_values, "preference_ghost_image_off", "preference_ghost_image_selected");
+        boolPref(card, "Çekimde çerçeve", "Fotoğraf çekilirken ekran kenarı kısa süre yanıp söner.", "preference_take_photo_border", true);
+        return page;
+    }
+
+    private View buildAdvDevicePage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Ekran ve cihaz", b);
+        LinearLayout body = b[0];
+
+        LinearLayout card = section(body, "Ekran");
+        boolPref(card, "Ekranı açık tut", "Kamera açıkken ekran kararmaz.", "preference_keep_display_on", true);
+        boolPref(card, "En yüksek parlaklık", "Kamera açıkken ekran en parlak olur.", "preference_max_brightness", false);
+        boolPref(card, "Kilit ekranında aç", "Telefon kilitliyken de kamera açılabilir.", "preference_show_when_locked", false);
+
+        card = section(body, "Cihaz");
+        boolPref(card, "Titreşimli geri bildirim", "Düğmelere ve cetvele dokununca hafif titreşim.", "preference_allow_haptic_feedback", true);
+        listPref(card, "Fotoğraf ve video yönü", "Telefonu nasıl tutarsan tut hep aynı yönde kaydeder.",
+                "preference_lock_orientation", R.array.preference_lock_orientation_entries, R.array.preference_lock_orientation_values, "none");
+        return page;
+    }
+
+    private View buildAdvFilesPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Dosya adları", b);
+        LinearLayout body = b[0];
+        final SharedPreferences sp = prefs();
+
+        LinearLayout card = section(body, "Ön ek");
+        textPref(card, "Fotoğraf", "Dosya adının başı (ör. IMG_20260101_120000).", "preference_save_photo_prefix", "IMG_");
+        textPref(card, "Video", "Dosya adının başı (ör. VID_20260101_120000).", "preference_save_video_prefix", "VID_");
+
+        card = section(body, "Saat");
+        String[] zuluValues = main.getResources().getStringArray(R.array.preference_save_zulu_time_values);
+        if( zuluValues.length == 2 )
+            choiceRow(card, "Dosya adındaki saat", null, new String[]{"Yerel saat", "UTC"}, zuluValues,
+                    () -> sp.getString("preference_save_zulu_time", zuluValues[0]),
+                    v -> putString("preference_save_zulu_time", v));
+        boolPref(card, "Milisaniye ekle", "Aynı saniyede çekilen fotoğraflar karışmasın.", "preference_save_include_milliseconds", false);
+        return page;
+    }
+
+    private View buildAdvPrivacyPage() {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page("Konum ve gizlilik", b);
+        LinearLayout body = b[0];
+
+        LinearLayout card = section(body, "Konum");
+        boolPref(card, "Pusula yönünü kaydet", "Fotoğrafa hangi yöne bakarak çekildiğini ekler.", "preference_gps_direction", false);
+        boolPref(card, "Konum zorunlu", "Konum bulunamazsa fotoğraf çekilmez.", "preference_require_location", false);
+
+        card = section(body, "Gizlilik");
+        listPref(card, "Cihaz bilgisini sil", "Telefon modeli gibi bilgileri fotoğraftan çıkarır.",
+                "preference_remove_device_exif", R.array.preference_remove_device_exif_entries, R.array.preference_remove_device_exif_values, "preference_remove_device_exif_off");
+
+        card = section(body, "Sahiplik");
+        textPref(card, "Sanatçı", "Fotoğrafın bilgisine yazılacak ad.", "preference_exif_artist", "");
+        textPref(card, "Telif hakkı", "Fotoğrafın bilgisine yazılacak telif metni.", "preference_exif_copyright", "");
         return page;
     }
 
@@ -481,6 +738,104 @@ public class SettingsScreen {
     private void putBoolean(String key, boolean value) {
         prefs().edit().putBoolean(key, value).apply();
         changed = true;
+    }
+
+    // ---- Open Camera ayarları için kısayollar ----
+
+    private void boolPref(LinearLayout card, String title, String subtitle, String key, boolean def) {
+        switchRow(card, title, subtitle, () -> prefs().getBoolean(key, def), on -> putBoolean(key, on));
+    }
+
+    /** Anahtar açılıp kapanınca bağlı satırlar görünsün/gizlensin diye sayfa yeniden kurulur. */
+    private void switchRowRebuild(LinearLayout card, String title, String subtitle, BoolGetter get, BoolSetter set) {
+        switchRow(card, title, subtitle, get, on -> {
+            set.set(on);
+            rebuildTopSoon();
+        });
+    }
+
+    private void listPref(LinearLayout card, String title, String subtitle, String key, int entriesRes, int valuesRes, String def) {
+        listPrefExcept(card, title, subtitle, key, entriesRes, valuesRes, def, null);
+    }
+
+    private void listPrefExcept(LinearLayout card, String title, String subtitle, String key, int entriesRes, int valuesRes, String def, String exclude) {
+        String[] labels = main.getResources().getStringArray(entriesRes);
+        String[] values = main.getResources().getStringArray(valuesRes);
+        if( labels.length != values.length || values.length == 0 )
+            return;
+        List<String> l = new ArrayList<>();
+        List<String> v = new ArrayList<>();
+        for(int i = 0; i < values.length; i++) {
+            if( values[i].equals(exclude) )
+                continue;
+            l.add(labels[i]);
+            v.add(values[i]);
+        }
+        choiceRow(card, title, subtitle, l.toArray(new String[0]), v.toArray(new String[0]),
+                () -> prefs().getString(key, def), val -> putString(key, val));
+    }
+
+    private void textPref(LinearLayout card, String title, String subtitle, String key, String def) {
+        String cur = prefs().getString(key, def);
+        TextView value = valueWithChevron(cur.isEmpty() ? "Yok" : cur);
+        value.setMaxWidth(dp(140));
+        value.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout row = row(card, title, subtitle, value);
+        row.setOnClickListener(v -> pushBuilt(() -> buildTextPage(title, subtitle, key, def)));
+    }
+
+    /** Yazı girme sayfası: tek alan, altında Kaydet. */
+    private View buildTextPage(String title, String subtitle, String key, String def) {
+        LinearLayout[] b = new LinearLayout[1];
+        LinearLayout page = page(title, b);
+        LinearLayout body = b[0];
+        if( subtitle != null ) {
+            TextView s = new TextView(main);
+            s.setText(subtitle);
+            s.setTextColor(cInk2);
+            s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            s.setPadding(dp(32), dp(8), dp(32), dp(8));
+            body.addView(s);
+        }
+        LinearLayout card = section(body, "");
+        ((View)body.getChildAt(body.getChildCount() - 2)).setVisibility(View.GONE); // boş başlık
+        android.widget.EditText edit = new android.widget.EditText(main);
+        edit.setText(prefs().getString(key, def));
+        edit.setSelection(edit.getText().length());
+        edit.setTextColor(cInk);
+        edit.setHintTextColor(cInk2);
+        edit.setHint("Yok");
+        edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        edit.setSingleLine(true);
+        edit.setBackground(null);
+        edit.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.addView(edit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView save = pill("Kaydet", true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+        lp.setMargins(dp(16), dp(16), dp(16), 0);
+        body.addView(save, lp);
+        save.setOnClickListener(v -> {
+            putString(key, edit.getText().toString());
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)main.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            imm.hideSoftInputFromWindow(edit.getWindowToken(), 0);
+            pop();
+        });
+        edit.post(() -> {
+            edit.requestFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)main.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            imm.showSoftInput(edit, 0);
+        });
+        return page;
+    }
+
+    /** Sadece bilgi: solda başlık, sağda değer (dokunulmaz). */
+    private void infoRow(LinearLayout card, String title, String value) {
+        TextView v = new TextView(main);
+        v.setText(value);
+        v.setTextColor(cInk2);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        v.setSingleLine(true);
+        row(card, title, null, v);
     }
 
     // ---- satırlar ----

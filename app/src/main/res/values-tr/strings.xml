@@ -542,4 +542,84 @@
     <string name="preference_zebra_stripes_foreground_color">Zebra ön plan rengi</string>
     <string name="preference_zebra_stripes_foreground_color_summary">Zebra çizgilerinde ön plan çizgisinin rengi.\n%s</string>
     <string name="preference_zebra_stripes_summary">Aşırı pozlanan bölgeleri ekranda zebra çizgileriyle göster.\n%s</string>
+    <!-- Kamera: gelişmiş ayarlardaki seçenek adları -->
+    <string name="preference_audio_control_noise">Yüksek ses</string>
+    <string name="preference_audio_control_none">Kapalı</string>
+    <string name="preference_audio_noise_control_sensitivity_0">0 (varsayılan)</string>
+    <string name="preference_audio_noise_control_sensitivity_1">+1</string>
+    <string name="preference_audio_noise_control_sensitivity_2">+2</string>
+    <string name="preference_audio_noise_control_sensitivity_3">+3 (çok hassas)</string>
+    <string name="preference_audio_noise_control_sensitivity_m1">−1</string>
+    <string name="preference_audio_noise_control_sensitivity_m2">−2</string>
+    <string name="preference_audio_noise_control_sensitivity_m3">−3 (az hassas)</string>
+    <string name="preference_burst_interval_0_5s">0,5 sn</string>
+    <string name="preference_crop_guide_2">2 (2:1)</string>
+    <string name="preference_crop_guide_2_71">2,71 (65:24)</string>
+    <string name="preference_crop_guide_3">3 (3:1)</string>
+    <string name="preference_focus_assist_2x">2×</string>
+    <string name="preference_focus_assist_4x">4×</string>
+    <string name="preference_focus_assist_off">Kapalı</string>
+    <string name="preference_focus_peaking_off">Kapalı</string>
+    <string name="preference_focus_peaking_on">Açık</string>
+    <string name="preference_ghost_image_last">Son çekilen fotoğraf</string>
+    <string name="preference_ghost_image_off">Kapalı</string>
+    <string name="preference_ghost_image_selected">Seçilen resim</string>
+    <string name="preference_hdr_contrast_enhancement_always">Her zaman</string>
+    <string name="preference_hdr_contrast_enhancement_off">Kapalı</string>
+    <string name="preference_hdr_contrast_enhancement_smart">Akıllı</string>
+    <string name="preference_hdr_tonemapping_aces">ACES</string>
+    <string name="preference_hdr_tonemapping_clamp">Basit kırpma</string>
+    <string name="preference_hdr_tonemapping_default">Varsayılan</string>
+    <string name="preference_hdr_tonemapping_exponential">Üstel</string>
+    <string name="preference_histogram_intensity">Yoğunluk (ortalama)</string>
+    <string name="preference_histogram_lightness">Açıklık (en düşük-en yüksek ortalaması)</string>
+    <string name="preference_histogram_luminance">Parlaklık</string>
+    <string name="preference_histogram_off">Kapalı</string>
+    <string name="preference_histogram_rgb">RGB renkler</string>
+    <string name="preference_histogram_value">Değer (en yüksek)</string>
+    <string name="preference_image_format_jpeg">JPEG</string>
+    <string name="preference_image_format_jpeg_r">Ultra HDR JPEG</string>
+    <string name="preference_image_format_png">PNG</string>
+    <string name="preference_image_format_webp">WebP</string>
+    <string name="preference_photo_optimise_focus_latency">Hız</string>
+    <string name="preference_photo_optimise_focus_quality">Netlik</string>
+    <string name="preference_record_audio_src_unprocessed">İşlenmemiş</string>
+    <string name="preference_record_audio_src_voice_recognition">Ses tanımaya uygun</string>
+    <string name="preference_remove_device_exif_keep_datetime">Tarih/saat dışında sil</string>
+    <string name="preference_remove_device_exif_off">Silme</string>
+    <string name="preference_remove_device_exif_on">Sil</string>
+    <string name="preference_stamp_style_background">Gölgeli zeminde yazı</string>
+    <string name="preference_units_distance_ft">Fit</string>
+    <string name="preference_units_distance_m">Metre</string>
+    <string name="preference_video_gamma">Gama</string>
+    <string name="preference_video_jtlog">JTLog</string>
+    <string name="preference_video_jtlog2">JTLog2</string>
+    <string name="preference_video_jtvideo">JTVideo</string>
+    <string name="preference_video_log_extra_strong">Log (çok güçlü)</string>
+    <string name="preference_video_log_fine">Log (ince)</string>
+    <string name="preference_video_log_low">Log (düşük)</string>
+    <string name="preference_video_log_medium">Log (orta)</string>
+    <string name="preference_video_log_off">Varsayılan</string>
+    <string name="preference_video_log_strong">Log (güçlü)</string>
+    <string name="preference_video_max_filesize_100mb">100 MB</string>
+    <string name="preference_video_max_filesize_1gb">1 GB</string>
+    <string name="preference_video_max_filesize_200mb">200 MB</string>
+    <string name="preference_video_max_filesize_2gb">2 GB</string>
+    <string name="preference_video_max_filesize_300mb">300 MB</string>
+    <string name="preference_video_max_filesize_500mb">500 MB</string>
+    <string name="preference_video_max_filesize_5gb">5 GB</string>
+    <string name="preference_video_max_filesize_9gb">9 GB</string>
+    <string name="preference_video_max_filesize_default">Cihaz varsayılanı</string>
+    <string name="preference_video_rec709">REC709</string>
+    <string name="preference_video_srgb">sRGB</string>
+    <string name="preference_zebra_stripes_off">Kapalı</string>
+    <string name="preference_zebra_stripes_70pc" formatted="false">%70</string>
+    <string name="preference_zebra_stripes_80pc" formatted="false">%80</string>
+    <string name="preference_zebra_stripes_90pc" formatted="false">%90</string>
+    <string name="preference_zebra_stripes_93pc" formatted="false">%93</string>
+    <string name="preference_zebra_stripes_95pc" formatted="false">%95</string>
+    <string name="preference_zebra_stripes_97pc" formatted="false">%97</string>
+    <string name="preference_zebra_stripes_98pc" formatted="false">%98</string>
+    <string name="preference_zebra_stripes_99pc" formatted="false">%99</string>
+    <string name="preference_zebra_stripes_100pc" formatted="false">%100</string>
 </resources>
