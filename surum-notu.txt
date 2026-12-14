@@ -1,3 +1,3 @@
-Çekim kaydı: birleştirme ayrıntısı.
-- Kayıtta birleştirmenin alt adımları da yazıyor (kareleri açma, hizalama/ortalama, parlaklık)
-- Kare sayısı doğru yazılıyor
+Akıllı fotoğraf hızlandırma (1. adım).
+- Kare birleştirme artık telefonun tüm çekirdeklerini kullanıyor (önce 4, şimdi 8): sonuç aynı, daha hızlı olmalı
+- Çekim kaydında "parlaklık" adımı da ayrıntılı ölçülüyor

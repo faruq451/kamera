@@ -219,6 +219,9 @@ public class JavaImageProcessing {
 
     /** Applies a function to the specified pixels of the supplied bitmap.
      */
+    /** Kamera: işlem parçacığı sayısı = çekirdek sayısı (4..8). Her piksel bağımsız işlendiği için sonuç aynı kalır. */
+    static final int KAMERA_THREADS = Math.max(4, Math.min(8, Runtime.getRuntime().availableProcessors()));
+
     static void applyFunction(ApplyFunctionInterface function, Bitmap bitmap, Bitmap output, int start_x, int start_y, int stop_x, int stop_y, int output_start_x, int output_start_y) {
         if( MyDebug.LOG )
             Log.d(TAG, "applyFunction [bitmap]");
@@ -228,7 +231,7 @@ public class JavaImageProcessing {
         if( MyDebug.LOG )
             Log.d(TAG, "height: " + height);
         //final int n_threads = 1;
-        final int n_threads = height >= 16 ? 4 : 1;
+        final int n_threads = height >= 16 ? KAMERA_THREADS : 1; // Kamera: 4 yerine çekirdek sayısı (en çok 8)
         //final int n_threads = height >= 16 ? 8 : 1;
         function.init(n_threads);
         ApplyFunctionThread [] threads = new ApplyFunctionThread[n_threads];

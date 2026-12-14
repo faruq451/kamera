@@ -1352,7 +1352,7 @@ public class ImageSaver extends Thread {
                 try {
                     long time_s = System.currentTimeMillis();
                     int inSampleSize = hdrProcessor.getAvgSampleSize(request.iso, request.exposure_time);
-                    net.sourceforge.opencamera.kamera.ShotTimer.note("ölçek 1/" + inSampleSize + ", " + request.jpeg_images.size() + " kare");
+                    net.sourceforge.opencamera.kamera.ShotTimer.note("ölçek 1/" + inSampleSize + ", " + request.jpeg_images.size() + " kare, " + JavaImageProcessing.KAMERA_THREADS + " iş parçacığı");
                     //final boolean use_smp = false;
                     final boolean use_smp = true;
                     // n_smp_images is how many bitmaps to decompress at once if use_smp==true. Beware of setting too high -

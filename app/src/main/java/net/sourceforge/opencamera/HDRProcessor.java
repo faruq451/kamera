@@ -2264,7 +2264,9 @@ public class HDRProcessor {
 
         long time_s = System.currentTimeMillis();
 
+        long k_t = System.currentTimeMillis();
         int [] histo = computeHistogram(pixels_in_rgbf, width, height, false);
+        net.sourceforge.opencamera.kamera.ShotTimer.stage("p:histogram", System.currentTimeMillis() - k_t);
 
         HistogramInfo histogramInfo = getHistogramInfo(histo);
         int brightness = histogramInfo.median_brightness;
@@ -2313,10 +2315,12 @@ public class HDRProcessor {
         if( MyDebug.LOG )
             Log.d(TAG, "median_filter_strength: " + median_filter_strength);
 
+        k_t = System.currentTimeMillis();
         Bitmap output_bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         JavaImageFunctionsHDR.AvgBrightenApplyFunction function = new JavaImageFunctionsHDR.AvgBrightenApplyFunction(pixels_in_rgbf, width, height, gain, gamma, low_x, mid_x, max_brightness, median_filter_strength, black_level);
         //JavaImageProcessing.applyFunction(function, input_bitmap, output_bitmap, 0, 0, width, height);
         JavaImageProcessing.applyFunction(function, null, output_bitmap, 0, 0, width, height);
+        net.sourceforge.opencamera.kamera.ShotTimer.stage("p:süzgeç+parlaklık", System.currentTimeMillis() - k_t);
         if( MyDebug.LOG )
             Log.d(TAG, "### time after AvgBrightenApplyFunction: " + (System.currentTimeMillis() - time_s));
 
@@ -2338,7 +2342,9 @@ public class HDRProcessor {
                 Log.d(TAG, "dro alpha: " + alpha);
                 Log.d(TAG, "dro amount: " + amount);
             }
+            k_t = System.currentTimeMillis();
             adjustHistogram(output_bitmap, output_bitmap, width, height, amount, 1, true, time_s);
+            net.sourceforge.opencamera.kamera.ShotTimer.stage("p:kontrast", System.currentTimeMillis() - k_t);
             if( MyDebug.LOG )
                 Log.d(TAG, "### time after adjustHistogram: " + (System.currentTimeMillis() - time_s));
         }
