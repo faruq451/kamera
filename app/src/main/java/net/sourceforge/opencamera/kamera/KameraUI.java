@@ -235,7 +235,7 @@ public class KameraUI {
         mp.setOnClickListener(v -> onKey(T_MP, false));
         menu.setOnClickListener(v -> onKey(T_MORE, false));
         hand = root.findViewById(R.id.k_hand);
-        hand.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionHand());
+        handStrip = root.findViewById(R.id.k_hand_strip);
         flip.setOnClickListener(v -> {
             closeAll();
             main.clickedSwitchCamera(null);
@@ -616,7 +616,8 @@ public class KameraUI {
     /** Simgeyi durumuna göre çizer: çizgi simge (beyaz/sarı) ya da çerçeveli kısa yazı ("4:3", "3s", "HDR"). */
     private void bindKey(ImageButton b, String key, Modes.Mode mode, boolean inHand) {
         boolean show = keyAvailable(key, mode);
-        int vis = show ? View.VISIBLE : View.GONE;
+        // tek el kutusunda yeri sabit kalsın: kullanılamayan simgenin yeri boş durur, ızgara kaymaz
+        int vis = show ? View.VISIBLE : inHand ? View.INVISIBLE : View.GONE;
         if( b.getVisibility() != vis )
             b.setVisibility(vis);
         if( !show )
@@ -1305,10 +1306,10 @@ public class KameraUI {
     private final List<ImageButton> topExtras = new ArrayList<>();
     private static final String[] HAND_KEYS = {T_FLASH, T_TIMER, T_SMART, T_RATIO, T_MP, T_HDR, T_GRID, T_SOUND, T_SETTINGS};
     private static final int HAND_COLS = 5;
+    private static final int HAND_CELL_H = 52; // dp
     private final List<ImageButton> handCells = new ArrayList<>();
-    private HorizontalScrollView handStrip;   // seçenekler (flaş, süre, oran) kutunun içinde, ızgaranın üstünde
+    private HorizontalScrollView handStrip;   // seçenekler (flaş, süre, oran): ayrı kutu, ızgaranın hemen üstünde
     private LinearLayout handGrid;
-    private String handGridSig;
 
     private void toggleMenu() {
         if( main.getPreview().isVideoRecording() )
@@ -1335,62 +1336,50 @@ public class KameraUI {
         backCallback.setEnabled(true);
     }
 
+    /** Izgara bir kez kurulur ve hiç değişmez: 5 sütun × 2 sıra, her simgenin yeri sabit. */
     private void buildHand() {
         if( !handCells.isEmpty() )
             return;
-        handStrip = new HorizontalScrollView(main);
-        handStrip.setHorizontalScrollBarEnabled(false);
-        handStrip.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        handStrip.setFillViewport(true);
-        handStrip.setVisibility(View.GONE);
-        hand.addView(handStrip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         handGrid = new LinearLayout(main);
         handGrid.setOrientation(LinearLayout.VERTICAL);
         hand.addView(handGrid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        for(String key : HAND_KEYS)
-            handCells.add(makeCell(key, true));
-    }
-
-    /** Kullanılabilen simgeler 5 sütunlu ızgaraya dizilir; eksik kalan kutular boş kalır, sütunlar hep hizalı. */
-    private void refreshHandGrid(Modes.Mode mode) {
-        StringBuilder sig = new StringBuilder();
-        for(int i = 0; i < handCells.size(); i++) {
-            bindKey(handCells.get(i), HAND_KEYS[i], mode, true);
-            sig.append(handCells.get(i).getVisibility() == View.VISIBLE ? '1' : '0');
-        }
-        if( sig.toString().equals(handGridSig) )
-            return;
-        handGridSig = sig.toString();
-        for(int r = 0; r < handGrid.getChildCount(); r++)
-            ((ViewGroup)handGrid.getChildAt(r)).removeAllViews();
-        handGrid.removeAllViews();
         LinearLayout row = null;
-        int col = 0;
-        for(ImageButton b : handCells) {
-            if( b.getVisibility() != View.VISIBLE )
-                continue;
-            if( row == null || col == HAND_COLS ) {
+        for(int i = 0; i < HAND_KEYS.length; i++) {
+            if( i % HAND_COLS == 0 ) {
                 row = newRow();
-                handGrid.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                col = 0;
+                handGrid.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(HAND_CELL_H)));
             }
-            row.addView(b, new LinearLayout.LayoutParams(0, dp(52), 1f));
-            col++;
+            ImageButton b = makeCell(HAND_KEYS[i], true);
+            handCells.add(b);
+            row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         }
-        if( row != null )
-            for(; col < HAND_COLS; col++)
-                row.addView(new View(main), new LinearLayout.LayoutParams(0, dp(52), 1f));
+        for(int i = HAND_KEYS.length; i % HAND_COLS != 0; i++)
+            row.addView(new View(main), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
     }
 
-    /** Kutu zoom düğmelerinin hemen üstünde durur (ekranın ortasına yakın, başparmakla ulaşılır). */
+    private void refreshHandGrid(Modes.Mode mode) {
+        for(int i = 0; i < handCells.size(); i++)
+            bindKey(handCells.get(i), HAND_KEYS[i], mode, true);
+    }
+
+    /** Kutunun alt kenarı zoom düğmelerinin 12dp üstünde sabit; yüksekliği de sabit (ölçülmeyi beklemez,
+     *  ilk açılışta da doğru yerde). Seçenekler kutusu onun 8dp üstünde. */
     private void positionHand() {
-        if( hand == null || hand.getHeight() == 0 )
+        if( hand == null || root.getHeight() == 0 || zoomRowY <= 0 )
             return;
-        int y = Math.max(0, Math.round(zoomRowY) - dp(12) - hand.getHeight());
+        int bottomGap = Math.max(0, root.getHeight() - Math.round(zoomRowY) + dp(12));
         android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)hand.getLayoutParams();
-        if( lp.topMargin != y ) {
-            lp.topMargin = y;
+        if( lp.bottomMargin != bottomGap ) {
+            lp.bottomMargin = bottomGap;
             hand.setLayoutParams(lp);
+        }
+        int rows = (HAND_KEYS.length + HAND_COLS - 1) / HAND_COLS;
+        int handH = rows * dp(HAND_CELL_H) + hand.getPaddingTop() + hand.getPaddingBottom();
+        android.widget.FrameLayout.LayoutParams sp = (android.widget.FrameLayout.LayoutParams)handStrip.getLayoutParams();
+        int stripGap = bottomGap + handH + dp(8);
+        if( sp.bottomMargin != stripGap ) {
+            sp.bottomMargin = stripGap;
+            handStrip.setLayoutParams(sp);
         }
     }
 
@@ -1405,6 +1394,7 @@ public class KameraUI {
         handMore = false;
         handKind = null;
         handStrip.setVisibility(View.GONE);
+        positionHand();
         refreshKeysSafe();
         refreshBottomRowSafe();
         hand.animate().cancel();
@@ -1428,6 +1418,7 @@ public class KameraUI {
         handOpen = false;
         handMore = false;
         handKind = null;
+        handStrip.setVisibility(View.GONE);
         hand.animate().cancel();
         hand.animate().alpha(0f).translationY(-dp(48)).setInterpolator(easing).setDuration(160)
                 .withEndAction(() -> {
@@ -1617,9 +1608,11 @@ public class KameraUI {
         float bot = loc[1];
         if( y <= top || y >= bot )
             return false;
-        if( hand != null && hand.getVisibility() == View.VISIBLE ) {
-            hand.getLocationOnScreen(loc);
-            if( x >= loc[0] && x <= loc[0] + hand.getWidth() && y >= loc[1] && y <= loc[1] + hand.getHeight() )
+        for(View box : new View[]{hand, handStrip}) {
+            if( box == null || box.getVisibility() != View.VISIBLE )
+                continue;
+            box.getLocationOnScreen(loc);
+            if( x >= loc[0] && x <= loc[0] + box.getWidth() && y >= loc[1] && y <= loc[1] + box.getHeight() )
                 return false;
         }
         if( zoomRow.getVisibility() == View.VISIBLE ) {

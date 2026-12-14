@@ -148,12 +148,27 @@
         android:visibility="invisible" />
 
     <!-- tek el: önizlemede aşağı kaydırınca üst çubuktaki simgeler zoom düğmelerinin hemen üstünde
-         yuvarlak köşeli kutuda ızgara olarak açılır (dikey konum kodda) -->
+         yuvarlak köşeli kutuda sabit ızgara olarak açılır; seçenekler ayrı kutuda hemen üstünde (dikey konum kodda, alt kenara göre) -->
+    <HorizontalScrollView
+        android:id="@+id/k_hand_strip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="@dimen/k_space_4"
+        android:layout_marginEnd="@dimen/k_space_4"
+        android:background="@drawable/k_bg_hand"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:paddingTop="@dimen/k_space_1"
+        android:paddingBottom="@dimen/k_space_1"
+        android:scrollbars="none"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/k_hand"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="top"
+        android:layout_gravity="bottom"
         android:layout_marginStart="@dimen/k_space_4"
         android:layout_marginEnd="@dimen/k_space_4"
         android:background="@drawable/k_bg_hand"

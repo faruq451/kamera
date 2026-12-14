@@ -1,4 +1,4 @@
-Tek el kutusu ekranın ortasında.
-- Aşağı kaydırınca simgeler zoom düğmelerinin hemen üstünde, yuvarlak köşeli bir kutuda ızgara olarak açılır (5 sütun)
-- Flaş, süre, oran seçenekleri de aynı kutunun içinde, ızgaranın üstünde çıkar
-- Kutuya dokunmak önizlemeyi kapatmaz; dışına dokununca ya da yukarı kaydırınca kapanır
+Tek el kutusu düzeltmeleri.
+- Kutu ilk açılışta da doğru yerde (zoom düğmelerinin hemen üstünde) açılır
+- Izgara sabit: 5 sütun × 2 sıra, her simgenin yeri hiç değişmez; o modda olmayan simgenin yeri boş kalır
+- Flaş, süre, oran seçenekleri ayrı küçük kutuda, ızgaranın hemen üstünde açılır; ana kutu büyüyüp kaymaz
