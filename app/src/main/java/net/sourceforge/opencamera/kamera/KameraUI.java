@@ -325,6 +325,8 @@ public class KameraUI {
             refreshFlash();
             refreshMp(mode);
         }
+        if( video && !recording )
+            options.fixVideoResOnce();
         refreshRatio(preview, video, mode, recording);
         refreshBottomRow(mode);
         refreshZoom(preview, recording);

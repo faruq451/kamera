@@ -296,13 +296,16 @@ final class Options {
 
     // ---- video çözünürlüğü ----
 
+    /** Sadece standart 16:9 video boyutları: 3840x2160, 1920x1080, 1280x720. Diğerleri (4:3 2608x1960
+     *  gibi) seçenek olarak sunulmaz; telefon listesinde çok var ama kimse bunları kullanmaz.
+     */
     private static String videoBucket(int w, int h) {
-        int m = Math.min(w, h);
-        if( m >= 2160 )
+        int lo = Math.min(w, h), hi = Math.max(w, h);
+        if( hi == 3840 && lo == 2160 )
             return "4K";
-        if( m >= 1080 )
+        if( hi == 1920 && lo == 1080 )
             return "1080p";
-        if( m >= 720 )
+        if( hi == 1280 && lo == 720 )
             return "720p";
         return null;
     }
@@ -360,6 +363,23 @@ final class Options {
         prefs().edit().putString(PreferenceKeys.getVideoFPSPreferenceKey(preview().getCameraId(),
                 main.getApplicationInterface().getCameraIdSPhysicalPref()), value).apply();
         main.updateForSettings(true, "");
+    }
+
+    /** Eski bir sürümün 4:3 2608x1960'ı "1080p" sanıp seçmesini bir kez düzeltir. */
+    void fixVideoResOnce() {
+        SharedPreferences sp = prefs();
+        if( sp.getBoolean("kamera_video_fix1", false) )
+            return;
+        sp.edit().putBoolean("kamera_video_fix1", true).apply();
+        VideoProfile vp = preview().getVideoProfile();
+        if( vp == null || videoBucket(vp.videoFrameWidth, vp.videoFrameHeight) != null )
+            return;
+        Group g = videoRes();
+        if( g == null )
+            return;
+        int i = g.labels.indexOf("1080p");
+        if( i >= 0 )
+            applyVideoRes(g.values.get(i));
     }
 
     void applyVideoRes(String quality) {

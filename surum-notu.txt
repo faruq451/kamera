@@ -1,1 +1,1 @@
-Videoda üstteki yazı artık kare hızını da gösteriyor (ör. 1080p · 30). Telefon 60 kareyi sadece yüksek hızlı modda veriyorsa da 60 seçeneği çıkıyor.
+Düzeltme: video kalitesinde 4:3 2608x1960 yanlışlıkla 1080p sayılıyordu. Artık sadece gerçek 4K, 1080p ve 720p var; yanlış seçilmiş olan bir kez 1080p'ye çevrilir.
