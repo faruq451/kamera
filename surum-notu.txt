@@ -1,4 +1,3 @@
-Tek el kutusu düzeltmeleri.
-- Kutu ilk açılışta da doğru yerde (zoom düğmelerinin hemen üstünde) açılır
-- Izgara sabit: 5 sütun × 2 sıra, her simgenin yeri hiç değişmez; o modda olmayan simgenin yeri boş kalır
-- Flaş, süre, oran seçenekleri ayrı küçük kutuda, ızgaranın hemen üstünde açılır; ana kutu büyüyüp kaymaz
+Tek el kutusu: sağda boş sütun kalmıyor.
+- Izgara telefonda yüksek çözünürlük yoksa 4 sütun (üstte flaş, süre, akıllı, oran; altta HDR, ızgara, ses, ayarlar), varsa 5 sütun
+- Simgelerin yeri dokundukça yine değişmez

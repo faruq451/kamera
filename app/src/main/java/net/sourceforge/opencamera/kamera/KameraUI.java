@@ -1305,7 +1305,6 @@ public class KameraUI {
     private LinearLayout topExtrasRow;
     private final List<ImageButton> topExtras = new ArrayList<>();
     private static final String[] HAND_KEYS = {T_FLASH, T_TIMER, T_SMART, T_RATIO, T_MP, T_HDR, T_GRID, T_SOUND, T_SETTINGS};
-    private static final int HAND_COLS = 5;
     private static final int HAND_CELL_H = 52; // dp
     private final List<ImageButton> handCells = new ArrayList<>();
     private HorizontalScrollView handStrip;   // seçenekler (flaş, süre, oran): ayrı kutu, ızgaranın hemen üstünde
@@ -1336,28 +1335,53 @@ public class KameraUI {
         backCallback.setEnabled(true);
     }
 
-    /** Izgara bir kez kurulur ve hiç değişmez: 5 sütun × 2 sıra, her simgenin yeri sabit. */
+    /** İki sabit sıra: üstte çekim ayarları, altta ek ayarlar. */
+    private static final String[] HAND_ROW1 = {T_FLASH, T_TIMER, T_SMART, T_RATIO, T_MP};
+    private static final String[] HAND_ROW2 = {T_HDR, T_GRID, T_SOUND, T_SETTINGS};
+    private final java.util.Map<String, ImageButton> handByKey = new java.util.HashMap<>();
+    private int handCols;
+
     private void buildHand() {
         if( !handCells.isEmpty() )
             return;
         handGrid = new LinearLayout(main);
         handGrid.setOrientation(LinearLayout.VERTICAL);
         hand.addView(handGrid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout row = null;
-        for(int i = 0; i < HAND_KEYS.length; i++) {
-            if( i % HAND_COLS == 0 ) {
-                row = newRow();
-                handGrid.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(HAND_CELL_H)));
-            }
-            ImageButton b = makeCell(HAND_KEYS[i], true);
+        for(String key : HAND_KEYS) {
+            ImageButton b = makeCell(key, true);
             handCells.add(b);
-            row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            handByKey.put(key, b);
         }
-        for(int i = HAND_KEYS.length; i % HAND_COLS != 0; i++)
-            row.addView(new View(main), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+    }
+
+    /** Sütun sayısı kameraya göre bir kez belirlenir (yüksek çözünürlük yoksa 4, varsa 5) ve dokunuşlarla değişmez:
+     *  böylece sağda boş sütun kalmaz, simgelerin yeri de kaymaz. */
+    private void layoutHandGrid(int cols) {
+        handCols = cols;
+        for(int r = 0; r < handGrid.getChildCount(); r++)
+            ((ViewGroup)handGrid.getChildAt(r)).removeAllViews();
+        handGrid.removeAllViews();
+        for(String[] keys : new String[][]{HAND_ROW1, HAND_ROW2}) {
+            LinearLayout row = newRow();
+            handGrid.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(HAND_CELL_H)));
+            int n = 0;
+            for(String key : keys) {
+                if( n == cols )
+                    break;
+                if( key.equals(T_MP) && cols < 5 )
+                    continue;
+                row.addView(handByKey.get(key), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                n++;
+            }
+            for(; n < cols; n++)
+                row.addView(new View(main), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
     }
 
     private void refreshHandGrid(Modes.Mode mode) {
+        int cols = keyAvailable(T_MP, mode) ? 5 : 4;
+        if( cols != handCols )
+            layoutHandGrid(cols);
         for(int i = 0; i < handCells.size(); i++)
             bindKey(handCells.get(i), HAND_KEYS[i], mode, true);
     }
@@ -1373,7 +1397,7 @@ public class KameraUI {
             lp.bottomMargin = bottomGap;
             hand.setLayoutParams(lp);
         }
-        int rows = (HAND_KEYS.length + HAND_COLS - 1) / HAND_COLS;
+        int rows = 2;
         int handH = rows * dp(HAND_CELL_H) + hand.getPaddingTop() + hand.getPaddingBottom();
         android.widget.FrameLayout.LayoutParams sp = (android.widget.FrameLayout.LayoutParams)handStrip.getLayoutParams();
         int stripGap = bottomGap + handH + dp(8);
