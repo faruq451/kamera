@@ -1,3 +1,3 @@
-Akıllı fotoğraf hızlandırma (1. adım).
-- Kare birleştirme artık telefonun tüm çekirdeklerini kullanıyor (önce 4, şimdi 8): sonuç aynı, daha hızlı olmalı
-- Çekim kaydında "parlaklık" adımı da ayrıntılı ölçülüyor
+Akıllı fotoğraf hızlandırma (2. adım).
+- Birleştirmede iş, çekirdekler arasında sabit bölünmek yerine ortak sıradan dağıtılıyor: hızlı çekirdekler daha çok iş alıyor
+- Sonuç birebir aynı, sadece daha hızlı olmalı

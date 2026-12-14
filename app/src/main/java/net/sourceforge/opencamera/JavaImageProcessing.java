@@ -111,6 +111,8 @@ public class JavaImageProcessing {
         private int chunk_size; // number of lines to process at a time
         private CachedBitmap output; // optional
         private int output_start_x, output_start_y;
+        // Kamera: paylaşılan sıra; hızlı çekirdekler daha çok parça alır (big.LITTLE işlemcilerde boşta beklemeyi önler)
+        java.util.concurrent.atomic.AtomicInteger shared_next;
 
         private static int getChunkSize(int start_y, int stop_y) {
             int height = stop_y - start_y;
@@ -173,6 +175,8 @@ public class JavaImageProcessing {
             }
 
             final int chunk_size_f = chunk_size;
+            if( shared_next != null )
+                this_start_y = shared_next.getAndAdd(chunk_size_f);
             while(this_start_y < stop_y) {
                 int this_stop_y = Math.min(this_start_y+chunk_size_f, stop_y);
                 int this_height = this_stop_y-this_start_y;
@@ -206,7 +210,7 @@ public class JavaImageProcessing {
                     }
                 }
 
-                this_start_y = this_stop_y;
+                this_start_y = shared_next != null ? shared_next.getAndAdd(chunk_size_f) : this_stop_y;
             }
         }
     }
@@ -235,8 +239,17 @@ public class JavaImageProcessing {
         //final int n_threads = height >= 16 ? 8 : 1;
         function.init(n_threads);
         ApplyFunctionThread [] threads = new ApplyFunctionThread[n_threads];
+        // Kamera: parça parça işlenen işlerde (girdi ya da çıktı bitmap'i varsa) sabit bölmek yerine ortak sıra
+        boolean dynamic = n_threads > 1 && (bitmap != null || output != null);
+        java.util.concurrent.atomic.AtomicInteger next = dynamic ? new java.util.concurrent.atomic.AtomicInteger(start_y) : null;
         int st_indx = 0;
-        for(int i=0;i<n_threads;i++) {
+        for(int i=0;i<n_threads && dynamic;i++) {
+            threads[i] = new ApplyFunctionThread(i, function, bitmap, start_x, start_y, stop_x, stop_y);
+            if( output != null )
+                threads[i].setOutput(output, output_start_x, output_start_y);
+            threads[i].shared_next = next;
+        }
+        for(int i=0;i<n_threads && !dynamic;i++) {
             int nd_indx = (((i+1)*height)/n_threads);
             /*if( MyDebug.LOG )
                 Log.d(TAG, "thread " + i + " from " + st_indx + " to " + nd_indx);*/
