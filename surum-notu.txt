@@ -1,3 +1,3 @@
-Çekim kaydı (geçici ölçüm).
-- Her fotoğraf kayda eklenir: kamera (ön/arka/geniş açı), mod, akıllı fotoğraf açık/kapalı, ISO, enstantane ve adım adım süreler
-- Ayarlar → Genel → Çekim kaydı: kaydı gör, Kopyala ile panoya al, Temizle ile sil
+Çekim kaydı: birleştirme ayrıntısı.
+- Kayıtta birleştirmenin alt adımları da yazıyor (kareleri açma, hizalama/ortalama, parlaklık)
+- Kare sayısı doğru yazılıyor

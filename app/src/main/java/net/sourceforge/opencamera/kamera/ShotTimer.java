@@ -24,6 +24,8 @@ public final class ShotTimer {
     private static volatile long press, captured, ready, mergeStart, mergeEnd;
     private static volatile int frames;
     private static volatile String context = "";
+    private static final java.util.LinkedHashMap<String, Long> stages = new java.util.LinkedHashMap<>();
+    private static volatile String note = "";
 
     private ShotTimer() {
     }
@@ -38,12 +40,17 @@ public final class ShotTimer {
         captured = ready = mergeStart = mergeEnd = 0;
         frames = 0;
         context = ctx == null ? "" : ctx;
+        synchronized( stages ) {
+            stages.clear();
+        }
+        note = "";
     }
 
     public static void captured(int n) {
-        if( press != 0 && captured == 0 ) {
+        // çok kareli çekimde kareler tek tek gelebilir: sayıyı topla, süreyi son kareye göre al
+        if( press != 0 ) {
             captured = now();
-            frames = n;
+            frames += n;
         }
     }
 
@@ -60,6 +67,21 @@ public final class ShotTimer {
     public static void mergeEnd() {
         if( press != 0 )
             mergeEnd = now();
+    }
+
+    /** Birleştirmenin alt adımı (aynı adım birden çok kez olursa toplanır). */
+    public static void stage(String name, long ms) {
+        if( press == 0 )
+            return;
+        synchronized( stages ) {
+            Long old = stages.get(name);
+            stages.put(name, (old == null ? 0 : old) + ms);
+        }
+    }
+
+    public static void note(String n) {
+        if( press != 0 )
+            note = n;
     }
 
     private static String sec(long ms) {
@@ -86,7 +108,18 @@ public final class ShotTimer {
             sb.append(" · birleştirme ").append(sec(mergeEnd - mergeStart));
         if( mergeEnd != 0 )
             sb.append(" · kaydetme ").append(sec(end - mergeEnd));
-        sb.append(" · toplam ").append(sec(total)).append("\n\n");
+        sb.append(" · toplam ").append(sec(total)).append("\n");
+        synchronized( stages ) {
+            if( !stages.isEmpty() || !note.isEmpty() ) {
+                sb.append("Birleştirme ayrıntısı:");
+                if( !note.isEmpty() )
+                    sb.append(" ").append(note);
+                for(java.util.Map.Entry<String, Long> e : stages.entrySet())
+                    sb.append(" · ").append(e.getKey()).append(" ").append(sec(e.getValue()));
+                sb.append("\n");
+            }
+        }
+        sb.append("\n");
         press = 0;
         final String entry = sb.toString();
         final Context app = activity.getApplicationContext();

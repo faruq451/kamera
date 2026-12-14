@@ -1352,6 +1352,7 @@ public class ImageSaver extends Thread {
                 try {
                     long time_s = System.currentTimeMillis();
                     int inSampleSize = hdrProcessor.getAvgSampleSize(request.iso, request.exposure_time);
+                    net.sourceforge.opencamera.kamera.ShotTimer.note("ölçek 1/" + inSampleSize + ", " + request.jpeg_images.size() + " kare");
                     //final boolean use_smp = false;
                     final boolean use_smp = true;
                     // n_smp_images is how many bitmaps to decompress at once if use_smp==true. Beware of setting too high -
@@ -1389,6 +1390,7 @@ public class ImageSaver extends Thread {
                         bitmap0 = ImageUtils.loadBitmap(request.jpeg_images.get(0), false, inSampleSize);
                         bitmap1 = ImageUtils.loadBitmap(request.jpeg_images.get(1), false, inSampleSize);
                     }
+                    net.sourceforge.opencamera.kamera.ShotTimer.stage("çözme(ilk)", System.currentTimeMillis() - this_time_s);
                     if( MyDebug.LOG ) {
                         Log.d(TAG, "*** time for loading first bitmaps: " + (System.currentTimeMillis() - this_time_s));
                     }
@@ -1401,6 +1403,7 @@ public class ImageSaver extends Thread {
                         bitmaps.set(0, null);
                         bitmaps.set(1, null);
                     }
+                    net.sourceforge.opencamera.kamera.ShotTimer.stage("hizalama+ortalama(ilk 2)", System.currentTimeMillis() - this_time_s);
                     if( MyDebug.LOG ) {
                         Log.d(TAG, "*** time for processing first two bitmaps: " + (System.currentTimeMillis() - this_time_s));
                     }
@@ -1442,6 +1445,7 @@ public class ImageSaver extends Thread {
                         else {
                             new_bitmap = ImageUtils.loadBitmap(request.jpeg_images.get(i), false, inSampleSize);
                         }
+                        net.sourceforge.opencamera.kamera.ShotTimer.stage("çözme(ek)", System.currentTimeMillis() - this_time_s);
                         if( MyDebug.LOG ) {
                             Log.d(TAG, "*** time for loading extra bitmap: " + (System.currentTimeMillis() - this_time_s));
                         }
@@ -1452,6 +1456,7 @@ public class ImageSaver extends Thread {
                         if( bitmaps != null ) {
                             bitmaps.set(i, null);
                         }
+                        net.sourceforge.opencamera.kamera.ShotTimer.stage("hizalama+ortalama(ek)", System.currentTimeMillis() - this_time_s);
                         if( MyDebug.LOG ) {
                             Log.d(TAG, "*** time for updating extra bitmap: " + (System.currentTimeMillis() - this_time_s));
                         }
@@ -1459,6 +1464,7 @@ public class ImageSaver extends Thread {
 
                     this_time_s = System.currentTimeMillis();
                     nr_bitmap = hdrProcessor.avgBrighten(avg_data, width, height, request.iso, request.exposure_time);
+                    net.sourceforge.opencamera.kamera.ShotTimer.stage("parlaklık", System.currentTimeMillis() - this_time_s);
                     if( MyDebug.LOG ) {
                         Log.d(TAG, "*** time for brighten: " + (System.currentTimeMillis() - this_time_s));
                     }
