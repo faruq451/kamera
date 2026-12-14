@@ -1,0 +1,50 @@
+name: APK derle
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: APK derle
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk kamera.apk
+
+      - name: APK'yı yükle (Actions artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kamera-apk
+          path: kamera.apk
+
+      # Telefondan kolay indirme: her derlemede "son-surum" sürümü yenilenir,
+      # APK https://github.com/<repo>/releases/tag/son-surum adresinde durur.
+      - name: "son-surum" sürümünü güncelle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete son-surum --yes --cleanup-tag || true
+          gh release create son-surum kamera.apk \
+            --title "Son sürüm ($(git rev-parse --short HEAD))" \
+            --notes "$(git log -1 --format=%s)" \
+            --target "$GITHUB_SHA"
