@@ -1,2 +1,2 @@
-Teşhis: takılan çekim.
-- Deklanşöre basıldıktan sonra 8 saniye içinde kamera hiç kare vermezse, çekimin nerede takıldığı Çekim kaydı'na yazılır
+Teşhis: deklanşör yok sayılınca nedeni kayda yazılır.
+- Önceki çekim bitmediği için deklanşör yok sayılırsa, çekimin hangi adımda beklediği Çekim kaydı'na yazılır

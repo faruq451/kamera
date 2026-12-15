@@ -4973,12 +4973,17 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     public void takePicture(boolean photo_snapshot) {
         if( MyDebug.LOG )
             Log.d(TAG, "takePicture");
+        if( !photo_snapshot && preview.isTakingPhoto() ) {
+            // teşhis: deklanşöre basıldı ama önceki çekim hâlâ sürüyor (bu basış yok sayılır)
+            net.sourceforge.opencamera.kamera.ShotTimer.event(this, "Deklanşör yok sayıldı, önceki çekim sürüyor: " + preview.kameraStateInfo()
+                    + " · " + applicationInterface.kameraQueueInfo());
+        }
         if( !photo_snapshot && !preview.isTakingPhotoOrOnTimer() ) {
             net.sourceforge.opencamera.kamera.ShotTimer.press(kameraUI != null ? kameraUI.shotContext() : "");
             // teşhis: 8 sn içinde hiç kare gelmezse çekimin nerede takıldığını kayda yaz
-            final long pressed = net.sourceforge.opencamera.kamera.ShotTimer.pressTime();
+            final long framesAtPress = net.sourceforge.opencamera.kamera.ShotTimer.totalFrames();
             new Handler(getMainLooper()).postDelayed(() -> {
-                if( net.sourceforge.opencamera.kamera.ShotTimer.noFrameSince(pressed) && !preview.isOnTimer() ) {
+                if( net.sourceforge.opencamera.kamera.ShotTimer.totalFrames() == framesAtPress && preview.isTakingPhoto() ) {
                     net.sourceforge.opencamera.kamera.ShotTimer.event(this, "Çekim takıldı (8 sn karesiz): " + preview.kameraStateInfo()
                             + " · mod " + applicationInterface.getPhotoMode() + " · " + applicationInterface.kameraQueueInfo()
                             + " · engel: " + applicationInterface.kameraBlockReason);

@@ -54,13 +54,16 @@ public final class ShotTimer {
         return press;
     }
 
-    /** Bu basıştan beri hiç kare gelmedi mi. */
-    public static boolean noFrameSince(long pressTime) {
-        return press == pressTime && pressTime != 0 && captured == 0;
+    /** Uygulama açıldığından beri gelen toplam kare (çekimler üst üste binse de doğru sayar). */
+    private static volatile long totalFrames;
+
+    public static long totalFrames() {
+        return totalFrames;
     }
 
     public static void captured(int n) {
         // çok kareli çekimde kareler tek tek gelebilir: sayıyı topla, süreyi son kareye göre al
+        totalFrames += n;
         if( press != 0 ) {
             captured = now();
             frames += n;
