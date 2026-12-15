@@ -9241,6 +9241,13 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
         return this.isTakingPhoto() ? 500 : 100;
     }
 
+    /** Kamera: takılan çekimi teşhis için durum özeti. */
+    public String kameraStateInfo() {
+        return "aşama " + phase + ", odak " + getCurrentFocusValue() + (isFocusWaiting() ? " (odak bekleniyor)" : "")
+                + ", pozlama kilidi " + is_exposure_locked + ", yüz algılama " + using_face_detection
+                + ", önizleme " + preview_started_state + (camera_controller == null ? ", kamera kapalı" : "");
+    }
+
     public boolean isTakingPhoto() {
         return this.phase == PHASE_TAKING_PHOTO;
     }

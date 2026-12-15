@@ -4973,8 +4973,18 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     public void takePicture(boolean photo_snapshot) {
         if( MyDebug.LOG )
             Log.d(TAG, "takePicture");
-        if( !photo_snapshot && !preview.isTakingPhotoOrOnTimer() )
+        if( !photo_snapshot && !preview.isTakingPhotoOrOnTimer() ) {
             net.sourceforge.opencamera.kamera.ShotTimer.press(kameraUI != null ? kameraUI.shotContext() : "");
+            // teşhis: 8 sn içinde hiç kare gelmezse çekimin nerede takıldığını kayda yaz
+            final long pressed = net.sourceforge.opencamera.kamera.ShotTimer.pressTime();
+            new Handler(getMainLooper()).postDelayed(() -> {
+                if( net.sourceforge.opencamera.kamera.ShotTimer.noFrameSince(pressed) && !preview.isOnTimer() ) {
+                    net.sourceforge.opencamera.kamera.ShotTimer.event(this, "Çekim takıldı (8 sn karesiz): " + preview.kameraStateInfo()
+                            + " · mod " + applicationInterface.getPhotoMode() + " · " + applicationInterface.kameraQueueInfo()
+                            + " · engel: " + applicationInterface.kameraBlockReason);
+                }
+            }, 8000);
+        }
 
         if( applicationInterface.getPhotoMode() == MyApplicationInterface.PhotoMode.Panorama ) {
             if( preview.isTakingPhoto() ) {

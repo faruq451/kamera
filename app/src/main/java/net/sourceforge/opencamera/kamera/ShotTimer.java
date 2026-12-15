@@ -50,6 +50,15 @@ public final class ShotTimer {
         extra = "";
     }
 
+    public static long pressTime() {
+        return press;
+    }
+
+    /** Bu basıştan beri hiç kare gelmedi mi. */
+    public static boolean noFrameSince(long pressTime) {
+        return press == pressTime && pressTime != 0 && captured == 0;
+    }
+
     public static void captured(int n) {
         // çok kareli çekimde kareler tek tek gelebilir: sayıyı topla, süreyi son kareye göre al
         if( press != 0 ) {
