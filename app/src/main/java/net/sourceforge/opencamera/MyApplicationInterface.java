@@ -1371,7 +1371,6 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         return sharedPreferences.getFloat(PreferenceKeys.CalibratedLevelAnglePreferenceKey, 0.0f);
     }
 
-    @Override
     /** Kamera: deklanşör neden reddedildi (çekim kaydı için). */
     public String kameraBlockReason = "";
 
@@ -1381,6 +1380,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
                 + ", bellek sınıfı " + am.getLargeMemoryClass() + " MB, en çok " + (Runtime.getRuntime().maxMemory() / (1024 * 1024)) + " MB";
     }
 
+    @Override
     public boolean canTakeNewPhoto() {
         if( MyDebug.LOG )
             Log.d(TAG, "canTakeNewPhoto");
