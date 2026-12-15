@@ -5653,6 +5653,11 @@ public class Preview implements SurfaceHolder.Callback, TextureView.SurfaceTextu
                 if( MyDebug.LOG )
                     Log.d(TAG, "don't take another photo, queue is full");
                 //showToast(take_photo_toast, "Still processing...");
+                if( applicationInterface instanceof net.sourceforge.opencamera.MyApplicationInterface ) {
+                    net.sourceforge.opencamera.MyApplicationInterface mai = (net.sourceforge.opencamera.MyApplicationInterface)applicationInterface;
+                    net.sourceforge.opencamera.kamera.ShotTimer.event(getContext(), "Deklanşör beklemede: " + mai.kameraBlockReason + " · " + mai.kameraQueueInfo());
+                }
+                showToast(take_photo_toast, "Önceki fotoğraf işleniyor", true);
                 return;
             }
         }

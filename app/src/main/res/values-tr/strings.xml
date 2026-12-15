@@ -622,4 +622,6 @@
     <string name="preference_zebra_stripes_98pc" formatted="false">%98</string>
     <string name="preference_zebra_stripes_99pc" formatted="false">%99</string>
     <string name="preference_zebra_stripes_100pc" formatted="false">%100</string>
+    <string name="processing">İşleniyor…</string>
+    <string name="remaining">kalan</string>
 </resources>

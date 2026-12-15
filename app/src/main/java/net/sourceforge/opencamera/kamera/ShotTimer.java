@@ -178,6 +178,11 @@ public final class ShotTimer {
     }
 
     /** Kayıt metni (en yeni en üstte değil, çekim sırasıyla). */
+    /** Tek satırlık olay (ör. deklanşör neden beklemede). */
+    public static void event(Context c, String text) {
+        append(c.getApplicationContext(), "• " + new java.text.SimpleDateFormat("dd.MM HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + text + "\n");
+    }
+
     /** Uygulama çökerse hatanın ayrıntısı da kayda yazılır (Ayarlar → Gelişmiş → Çekim kaydı'ndan kopyalanabilir). */
     public static void installCrashLog(Context context) {
         final Context app = context.getApplicationContext();

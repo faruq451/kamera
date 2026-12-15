@@ -1,3 +1,4 @@
-Hata düzeltmesi: geçişlerde çökme.
-- Mod, kamera ya da oran art arda hızlı değişince uygulamanın çökmesine yol açabilecek hata düzeltildi (donmuş kare silinirken hâlâ çiziliyordu)
-- Uygulama yine çökerse hatanın ayrıntısı Ayarlar → Gelişmiş ayarlar → Çekim kaydı'na yazılır; oradan kopyalayıp gönderebilirsin
+Hata düzeltmesi: akıllı fotoğrafta ikinci çekim.
+- Akıllı fotoğraf işlenirken ikinci bir fotoğraf daha çekilebilir (bekleme sırası büyütüldü)
+- Deklanşör yine beklemeye alınırsa üstte "Önceki fotoğraf işleniyor" yazar ve nedeni Çekim kaydı'na eklenir
+- "Processing" yazısı Türkçe: İşleniyor…

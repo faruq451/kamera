@@ -1372,6 +1372,15 @@ public class MyApplicationInterface extends BasicApplicationInterface {
     }
 
     @Override
+    /** Kamera: deklanşör neden reddedildi (çekim kaydı için). */
+    public String kameraBlockReason = "";
+
+    public String kameraQueueInfo() {
+        android.app.ActivityManager am = (android.app.ActivityManager)main_activity.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+        return "sırada " + imageSaver.getNImagesToSave() + " (gerçek " + imageSaver.getNRealImagesToSave() + "), kuyruk " + imageSaver.getQueueSize()
+                + ", bellek sınıfı " + am.getLargeMemoryClass() + " MB, en çok " + (Runtime.getRuntime().maxMemory() / (1024 * 1024)) + " MB";
+    }
+
     public boolean canTakeNewPhoto() {
         if( MyDebug.LOG )
             Log.d(TAG, "canTakeNewPhoto");
@@ -1423,6 +1432,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
         if( imageSaver.queueWouldBlock(photo_cost) ) {
             if( MyDebug.LOG )
                 Log.d(TAG, "canTakeNewPhoto: no, as queue would block");
+            kameraBlockReason = "kuyruk dolu";
             return false;
         }
 
@@ -1434,6 +1444,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             if( n_images_to_save > 0 ) {
                 if( MyDebug.LOG )
                     Log.d(TAG, "canTakeNewPhoto: no, as too many for fast burst");
+                kameraBlockReason = "hızlı seri: önceki bitmeli";
                 return false;
             }
         }
@@ -1442,6 +1453,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             if( n_images_to_save >= 2*photo_cost ) {
                 if( MyDebug.LOG )
                     Log.d(TAG, "canTakeNewPhoto: no, as too many for nr");
+                kameraBlockReason = "akıllı fotoğraf: en fazla 2 işlenebilir";
                 return false;
             }
         }
@@ -1450,6 +1462,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             if( n_images_to_save >= 3*photo_cost ) {
                 if( MyDebug.LOG )
                     Log.d(TAG, "canTakeNewPhoto: no, as too many for burst");
+                kameraBlockReason = "seri çekim sınırı";
                 return false;
             }
         }
@@ -1458,6 +1471,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             if( n_images_to_save >= 3*photo_cost ) {
                 if( MyDebug.LOG )
                     Log.d(TAG, "canTakeNewPhoto: no, as too many for raw");
+                kameraBlockReason = "RAW sınırı";
                 return false;
             }
         }
@@ -1469,6 +1483,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             // image, as some modes e.g. RAW or expo will have a set of photo).
             if( MyDebug.LOG )
                 Log.d(TAG, "canTakeNewPhoto: no, as too many for pause preview");
+            kameraBlockReason = "önizlemeyi beklet açık";
             return false;
         }
         // otherwise, still have a max limit of 5 photos
@@ -1480,6 +1495,7 @@ public class MyApplicationInterface extends BasicApplicationInterface {
             else {
                 if( MyDebug.LOG )
                     Log.d(TAG, "canTakeNewPhoto: no, as too many for regular");
+                kameraBlockReason = "en fazla 5 fotoğraf";
                 return false;
             }
         }

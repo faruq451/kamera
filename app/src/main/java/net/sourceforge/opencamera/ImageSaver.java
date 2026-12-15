@@ -335,7 +335,8 @@ public class ImageSaver extends Thread {
         }
         else if( large_heap_memory >= 256 ) {
             // This should be at most 19 for large heap 256MB.
-            max_queue_size = 12;
+            // Kamera: 19 (en üst sınır) - akıllı fotoğraf işlenirken (8 kare) ikinci bir akıllı fotoğraf çekilebilsin
+            max_queue_size = 19;
         }
         else if( large_heap_memory >= 128 ) {
             // This should be at least 1*(queue_cost_jpeg_c+queue_cost_dng_c)-1 so we can take a photo with RAW+JPEG
