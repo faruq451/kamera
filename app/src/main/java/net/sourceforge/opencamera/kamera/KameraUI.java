@@ -841,7 +841,7 @@ public class KameraUI {
                 break;
             case T_SETTINGS:
                 closeAll();
-                settingsScreen.open();
+                main.kameraRequireUnlock(() -> settingsScreen.open());
                 return;
         }
         refreshKeysSafe();

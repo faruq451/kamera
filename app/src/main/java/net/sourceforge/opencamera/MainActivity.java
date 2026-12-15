@@ -884,6 +884,16 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         }
         boolean done_facing = false;
         String action = this.getIntent().getAction();
+        {
+            // Kamera: kilit ekranındaki kamera kısayolundan açıldıysa kilidin üstünde görün (galeri ve ayarlar yine kilit açtırır)
+            android.app.KeyguardManager km = (android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+            boolean locked = km != null && km.isKeyguardLocked();
+            kameraLockScreenLaunch = MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE.equals(action)
+                    || MediaStore.ACTION_IMAGE_CAPTURE_SECURE.equals(action)
+                    || (locked && (MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA.equals(action) || MediaStore.INTENT_ACTION_VIDEO_CAMERA.equals(action)));
+            if( kameraLockScreenLaunch )
+                showWhenLocked(true);
+        }
         if( MediaStore.INTENT_ACTION_VIDEO_CAMERA.equals(action) || MediaStore.ACTION_VIDEO_CAPTURE.equals(action) ) {
             if( MyDebug.LOG )
                 Log.d(TAG, "launching from video intent");
@@ -3979,7 +3989,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
                 Log.d(TAG, "don't keep screen on");
             this.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        if( sharedPreferences.getBoolean(PreferenceKeys.ShowWhenLockedPreferenceKey, false) ) {
+        if( sharedPreferences.getBoolean(PreferenceKeys.ShowWhenLockedPreferenceKey, false) || kameraLockScreenLaunch ) {
             if( MyDebug.LOG )
                 Log.d(TAG, "do show when locked");
             // keep Open Camera on top of screen-lock (will still need to unlock when going to gallery or settings)
@@ -4070,6 +4080,14 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         preview.onPause(false);
 
         push_switched_camera = false; // just in case
+    }
+
+    /** Kamera: kilit ekranı kısayolundan açıldı. */
+    private boolean kameraLockScreenLaunch;
+
+    /** Kamera: kilitliyken önce kilidi açtırır, sonra çalıştırır. */
+    public void kameraRequireUnlock(Runnable r) {
+        KeyguardUtils.requireKeyguard(this, r);
     }
 
     private void showWhenLocked(boolean show) {
@@ -4520,7 +4538,8 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
     public void clickedGallery(View view) {
         if( MyDebug.LOG )
             Log.d(TAG, "clickedGallery");
-        applicationInterface.getStorageUtils().openGallery();
+        // kilit ekranından açıldıysa galeri (eski fotoğraflar) kilit açılmadan gösterilmez
+        KeyguardUtils.requireKeyguard(this, () -> applicationInterface.getStorageUtils().openGallery());
     }
 
     /** Opens the Storage Access Framework dialog to select a folder for save location.

@@ -1,2 +1,3 @@
-Teşhis: deklanşör yok sayılınca nedeni kayda yazılır.
-- Önceki çekim bitmediği için deklanşör yok sayılırsa, çekimin hangi adımda beklediği Çekim kaydı'na yazılır
+Kilit ekranından açılma.
+- Kilit ekranının sağ altındaki kamera kısayolundan açılınca kamera kilit açılmadan, kilidin üstünde çalışır
+- Bu şekilde açıldığında galeri ve ayarlar önce kilidi açtırır
