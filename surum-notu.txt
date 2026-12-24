@@ -1,3 +1,2 @@
-Kilit ekranından açılma.
-- Kilit ekranının sağ altındaki kamera kısayolundan açılınca kamera kilit açılmadan, kilidin üstünde çalışır
-- Bu şekilde açıldığında galeri ve ayarlar önce kilidi açtırır
+Flaş her girişte kapalı başlar.
+- Uygulama ilk açıldığında ya da 1 dakikadan uzun süre dışarıda kaldıktan sonra açıldığında flaş kapalı başlar (galeriye bakıp hemen dönünce seçtiğin flaş kalır)

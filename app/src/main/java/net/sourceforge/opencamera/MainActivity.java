@@ -1058,11 +1058,35 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
         }
     }
 
+    /** Kamera: uygulamadan çıkılıp bir süre sonra girilince (ya da ilk açılışta) flaş kapalı başlasın. */
+    private long kameraStoppedAt = -1; // -1: ilk açılış
+    private static final long KAMERA_FLASH_RESET_MS = 60 * 1000;
+
+    private void kameraResetFlashIfAway() {
+        long now = System.currentTimeMillis();
+        boolean reset = kameraStoppedAt == -1 || (kameraStoppedAt > 0 && now - kameraStoppedAt > KAMERA_FLASH_RESET_MS);
+        kameraStoppedAt = 0;
+        if( !reset )
+            return;
+        SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(this);
+        SharedPreferences.Editor editor = null;
+        for(String key : sp.getAll().keySet()) {
+            if( key.startsWith("flash_value_") && !"flash_off".equals(sp.getString(key, "flash_off")) ) {
+                if( editor == null )
+                    editor = sp.edit();
+                editor.putString(key, "flash_off");
+            }
+        }
+        if( editor != null )
+            editor.commit(); // kamera açılmadan önce yazılmış olsun
+    }
+
     @Override
     protected void onStop() {
         if( MyDebug.LOG )
             Log.d(TAG, "onStop");
         super.onStop();
+        kameraStoppedAt = System.currentTimeMillis();
 
         // we stop location listening in onPause, but done here again just to be certain!
         applicationInterface.getLocationSupplier().freeLocationListeners();
@@ -1357,6 +1381,7 @@ public class MainActivity extends AppCompatActivity implements PreferenceFragmen
             debug_time = System.currentTimeMillis();
         }
         super.onResume();
+        kameraResetFlashIfAway();
         if( kameraUI != null )
             kameraUI.onResume();
         if( kameraUpdater != null )
