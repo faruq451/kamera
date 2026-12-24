@@ -1,2 +1,3 @@
-Flaş her girişte kapalı başlar.
-- Uygulama ilk açıldığında ya da 1 dakikadan uzun süre dışarıda kaldıktan sonra açıldığında flaş kapalı başlar (galeriye bakıp hemen dönünce seçtiğin flaş kalır)
+Yan tutunca her şey döner.
+- Düzen dikey kalır; telefonu yan çevirince odak güneşi, Pro sekmeleri, cetvel ve zoom çarkı değerleri, flaş/süre/oran seçenekleri de döner
+- Bilgi kapsülü ve AE/AF KİLİDİ yazısı yan tutulunca telefonun üst kenarına geçer

@@ -73,6 +73,16 @@ public class RulerView extends View {
         icon.setStrokeJoin(Paint.Join.ROUND);
     }
 
+    /** Telefon yan çevrilince değer yazısı da dönsün (düzen dikey kalır). */
+    private float textRotation;
+
+    public void setTextRotation(float degrees) {
+        if( textRotation != degrees ) {
+            textRotation = degrees;
+            invalidate();
+        }
+    }
+
     public void setListener(Listener listener) {
         this.listener = listener;
     }
@@ -140,7 +150,10 @@ public class RulerView extends View {
         float tw = text.measureText(label);
         float maxW = valueWidth() - 24 * dp;
         float tx = 20 * dp + Math.max(0, (maxW - tw) / 2f);
+        canvas.save();
+        canvas.rotate(textRotation, tx + tw / 2f, h / 2f);
         canvas.drawText(label, tx, h / 2f - (text.descent() + text.ascent()) / 2f, text);
+        canvas.restore();
 
         // çentikler
         float left = tickLeft(), right = tickRight(), cx = centerX();

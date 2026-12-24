@@ -877,14 +877,8 @@ public class KameraUI {
             hintView.setVisibility(View.GONE);
             ((ViewGroup)root).addView(hintView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)hintView.getLayoutParams();
-        int top = topbar.getBottom() + (topStrip.getVisibility() == View.VISIBLE ? 0 : 0) + dp(12);
-        if( lp.topMargin != top ) {
-            lp.topMargin = top;
-            hintView.setLayoutParams(lp);
-        }
         hintView.setText(message.trim());
-        hintView.setRotation(uiRotationDegrees());
+        placeCapsule(hintView, 0);
         hintView.bringToFront();
         handler.removeCallbacks(hideHint);
         hintView.animate().cancel();
@@ -1216,7 +1210,9 @@ public class KameraUI {
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
                 if( row.getChildCount() > 0 )
                     clp.setMarginStart(dp(8));
+                chip.setTag(R.id.k_chip_tag, Boolean.TRUE);
                 row.addView(chip, clp);
+                orientChip(chip, uiRotationDegrees());
             }
         }
         host.addView(row, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1375,6 +1371,7 @@ public class KameraUI {
                 item.addView(value, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 item.setOnClickListener(v -> onRowItem(key));
                 bottomRow.addView(item, new LinearLayout.LayoutParams(0, dp(52), 1f));
+                item.setRotation(uiRotationDegrees());
             }
         }
         bottomRow.setVisibility(View.VISIBLE);
@@ -1861,14 +1858,8 @@ public class KameraUI {
             lockBadge.setVisibility(View.GONE);
             ((ViewGroup)root).addView(lockBadge, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         }
-        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)lockBadge.getLayoutParams();
-        int top = topbar.getBottom() + dp(12);
-        if( lp.topMargin != top ) {
-            lp.topMargin = top;
-            lockBadge.setLayoutParams(lp);
-        }
         lockBadge.setText(text);
-        lockBadge.setRotation(uiRotationDegrees());
+        placeCapsule(lockBadge, 0);
         lockBadge.animate().cancel();
         lockBadge.setVisibility(View.VISIBLE);
         if( pulse ) {
@@ -1953,6 +1944,7 @@ public class KameraUI {
         zoomDial.setValues(labels, nearestDialIndex(p.getZoomRatio()), nearestDialIndex(1f));
         zoomDial.setTranslationY(zoomRowY + (zoomRow.getHeight() - dp(48)) / 2f);
         zoomDial.setRotation(0f);
+        zoomDial.setTextRotation(uiRotationDegrees());
         if( zoomDial.getVisibility() != View.VISIBLE ) {
             zoomDial.setVisibility(View.VISIBLE);
             zoomDial.setAlpha(0f);
@@ -2524,6 +2516,113 @@ public class KameraUI {
             rotateTo(cell, target);
         for(int i = 0; i < zoomRow.getChildCount(); i++)
             rotateTo(zoomRow.getChildAt(i), target);
+        if( evHandle != null )
+            rotateTo(evHandle, target);
+        // cetveller (Pro ve zoom çarkı): değer yazısı döner
+        if( ruler != null )
+            ruler.setTextRotation(target);
+        if( zoomDial != null )
+            zoomDial.setTextRotation(target);
+        // seçenek şeritlerindeki çipler
+        for(ViewGroup host : new ViewGroup[]{topStrip, bottomStrip, handStrip})
+            orientChipsIn(host, target);
+        // Pro sekmeleri
+        orientProTabs(target);
+        // kısa bilgi ve kilit kapsülleri: kullanıcının "üst" kenarına geçer
+        if( hintView != null && hintView.getVisibility() == View.VISIBLE )
+            placeCapsule(hintView, 0);
+        if( lockBadge != null && lockBadge.getVisibility() == View.VISIBLE )
+            placeCapsule(lockBadge, hintView != null && hintView.getVisibility() == View.VISIBLE ? 1 : 0);
+    }
+
+    private static boolean sideways(float rot) {
+        return Math.round(rot) % 180 != 0;
+    }
+
+    private void orientChipsIn(ViewGroup host, float rot) {
+        if( host == null )
+            return;
+        for(int i = 0; i < host.getChildCount(); i++) {
+            View c = host.getChildAt(i);
+            if( c instanceof TextView && Boolean.TRUE.equals(c.getTag(R.id.k_chip_tag)) )
+                orientChip((TextView)c, rot);
+            else if( c instanceof ViewGroup )
+                orientChipsIn((ViewGroup)c, rot);
+        }
+    }
+
+    /** Yan tutulunca çip kare olur ve yazısı döner (dikey şeritte sığsın). */
+    private void orientChip(TextView chip, float rot) {
+        ViewGroup.LayoutParams lp = chip.getLayoutParams();
+        if( lp == null )
+            return;
+        if( sideways(rot) ) {
+            chip.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int size = Math.max(chip.getMeasuredWidth(), dp(36));
+            if( lp.width != size || lp.height != size ) {
+                lp.width = size;
+                lp.height = size;
+                chip.setLayoutParams(lp);
+            }
+        }
+        else if( lp.width != ViewGroup.LayoutParams.WRAP_CONTENT || lp.height != dp(36) ) {
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.height = dp(36);
+            chip.setLayoutParams(lp);
+        }
+        chip.setRotation(rot);
+    }
+
+    private void orientProTabs(float rot) {
+        if( bottomRow == null )
+            return;
+        bottomRow.setClipChildren(false);
+        if( bottomRow.getParent() instanceof ViewGroup )
+            ((ViewGroup)bottomRow.getParent()).setClipChildren(false);
+        for(int i = 0; i < bottomRow.getChildCount(); i++)
+            rotateTo(bottomRow.getChildAt(i), rot);
+    }
+
+    /** Kapsülü telefonun o anki "üst" kenarına koyar: dikeyde üst çubuğun altı, yan tutulunca önizlemenin o kenarı.
+     *  slot: aynı kenarda ikinci kapsül için bir sıra içeri. */
+    private void placeCapsule(View v, int slot) {
+        float rot = uiRotationDegrees();
+        v.setRotation(rot);
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = v.getMeasuredWidth(), h = v.getMeasuredHeight();
+        float gap = dp(12) + slot * (h + dp(8));
+        int rw = root.getWidth(), rh = root.getHeight();
+        float previewTop = topbar.getBottom(), previewBottom = bottom.getTop();
+        float midY = (previewTop + previewBottom) / 2f;
+        float cx, cy;
+        int r = Math.round(rot) % 360;
+        if( r == 270 ) {          // kullanıcının üstü ekranın sol kenarı
+            cx = gap + h / 2f;
+            cy = midY;
+        }
+        else if( r == 90 ) {      // sağ kenar
+            cx = rw - gap - h / 2f;
+            cy = midY;
+        }
+        else if( r == 180 ) {     // ters: alt alanın üstü
+            cx = rw / 2f;
+            cy = previewBottom - gap - h / 2f;
+        }
+        else {
+            cx = rw / 2f;
+            cy = previewTop + gap + h / 2f;
+        }
+        android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams)v.getLayoutParams();
+        if( lp.gravity != (Gravity.TOP | Gravity.START) || lp.topMargin != 0 || lp.leftMargin != 0 ) {
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.topMargin = 0;
+            lp.leftMargin = 0;
+            v.setLayoutParams(lp);
+        }
+        v.setTranslationX(cx - w / 2f);
+        v.setTranslationY(cy - h / 2f);
+        if( rh == 0 )
+            v.post(() -> placeCapsule(v, slot));
     }
 
     private static void rotateTo(View view, float target) {
